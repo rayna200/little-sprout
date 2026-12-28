@@ -1,7 +1,7 @@
 # LittleSprout / 芽芽科学 — 会话交接文档
 
 > 日期：2026-12-28  
-> 当前阶段：**产品/架构/内容/治理文档已完成，尚未开始业务代码、尚未安装项目依赖、尚未创建 git 仓库。**  
+> 当前阶段：**产品/架构/内容/治理文档与仓库初始化已完成（本地 git 仓库，无 remote），尚未开始业务代码、尚未安装项目依赖。**  
 > 项目根：`F:\little-sprout`  
 > 新会话入口建议：先完整读取本文件，再读取 `AGENTS.md` 与 `docs/PRD-v0.2.md`。
 
@@ -45,8 +45,10 @@
 | `AGENTS.md` | agent 工作约定、必读文档、不可违反红线、OpenSpec/issue tracker 约定 |
 | `GLOSSARY.md` | 领域术语唯一命名源 |
 | `HANDOFF.md` | 本交接文档 |
-| `.gitignore` | env/db/node_modules/venv 等忽略规则 |
+| `.gitignore` | env/db/node_modules/venv/graphify 缓存等忽略规则 |
 | `.scratch/.gitkeep` | 本地 issue tracker 占位 |
+| `.zcode/config.json` | workspace 级 gbrain MCP（stdio） |
+| `graphify-out/` | 知识图谱产物（`GRAPH_REPORT.md` / `graph.html` / `graph.json`；cache 忽略） |
 
 ### 核心设计文档（`docs/`）
 
@@ -75,7 +77,7 @@
 - `docs/agents/triage-labels.md`
 - `openspec/config.yaml`（OpenSpec 2.1.0 初始化：`schema: spec-driven`、语言 zh）
 - `openspec/specs/`、`openspec/changes/archive/`（空）
-- `.agents/skills/`：6 个通用 OpenSpec 技能（`openspec-*`）
+- `.agents/skills/`：6 个通用 OpenSpec 技能（`openspec-*`）；`.zcode/skills/` 同步一份副本
   - 注意：`openspec init` 自动从 GitHub 拉取 ZCode 技能失败（本机代理），当前技能是从本机 ChemAI 的通用 OpenSpec 技能复制来的；不是化学业务代码。
 - **尚未创建任何 OpenSpec spec/change**；`openspec list --specs` 为空。
 
@@ -96,7 +98,8 @@ content/
 
 ### 状态
 
-- **无 `backend/`、无 `frontend/`、无代码、无依赖安装、无 `.env`、无 git 仓库**。
+- **无 `backend/`、无 `frontend/`、无业务代码、无依赖安装、无 `.env`**；已 `git init` 并完成初始提交（local-only，无 remote）。
+- 已生成 `graphify-out/` 知识图谱；已注册并同步 gbrain source `little-sprout`（18 pages）。
 - 当前没有运行中的 LittleSprout 服务。
 - Alice 项目（`F:\football agent`）已有独立管理后台实现，和 LittleSprout 无关；不要混淆/改动。
 - ChemAI 只做了只读盘点，未解压、未安装、未启动、未修改。
@@ -172,7 +175,7 @@ P1 扩展：风、冰、其他变体/主题。`Activity-Themes-v0.1.md` 是 10 �
 ### 明确尚未完成
 
 - 没有创建 OpenSpec change/spec（仅初始化 config 和技能）
-- 没有 git init/commit
+- git 已 init/commit（local-only）；尚未配置 GitHub remote
 - 没有创建 backend/frontend 代码或依赖环境
 - 没有实际编写 12 个活动模板、指南摘录、`safety_rules.yaml`
 - 没有验证 DeepSeek V4 Pro API/model id/JSON/超时/预算
