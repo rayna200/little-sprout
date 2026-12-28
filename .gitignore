@@ -1,0 +1,27 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+dist/
+.pytest_cache/
+.ruff_cache/
+*.log
+
+# gstack local state
+.gstack/
+
+# graphify: extraction cache and machine-specific anchors
+graphify-out/cache/
+graphify-out/.graphify_python
+graphify-out/.graphify_root
+
+# OS / editor
+.DS_Store
+Thumbs.db

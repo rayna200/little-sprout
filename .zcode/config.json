@@ -1,0 +1,10 @@
+{
+  "mcp": {
+    "servers": {
+      "gbrain": {
+        "command": "C:\\Users\\hp\\.bun\\bin\\gbrain.exe",
+        "args": ["serve", "--surface", "starter", "--advertise", "verbs"]
+      }
+    }
+  }
+}

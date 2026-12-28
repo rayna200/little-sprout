@@ -1,0 +1,218 @@
+{
+  ".zcode/config.json": {
+    "mtime": 1798464924.633743,
+    "seen": 1798465447.2425249,
+    "ast_hash": "444d87b41507d78744dab52d8a841ef5",
+    "semantic_hash": "444d87b41507d78744dab52d8a841ef5"
+  },
+  "openspec/config.yaml": {
+    "mtime": 1798462570.2754552,
+    "seen": 1798465447.2425375,
+    "ast_hash": "fbdefb590031e32ce95b4ca38db9f1a9",
+    "semantic_hash": "fbdefb590031e32ce95b4ca38db9f1a9"
+  },
+  ".agents/skills/openspec-apply-change/SKILL.md": {
+    "mtime": 1798462592.5339808,
+    "seen": 1798465447.2425437,
+    "ast_hash": "87c01bdbc556c2a8293ab299aee79508",
+    "semantic_hash": "87c01bdbc556c2a8293ab299aee79508"
+  },
+  ".agents/skills/openspec-archive-change/SKILL.md": {
+    "mtime": 1798462592.4692228,
+    "seen": 1798465447.242547,
+    "ast_hash": "c1c62ec6dd287f8806da64d9ff3c5ebc",
+    "semantic_hash": "c1c62ec6dd287f8806da64d9ff3c5ebc"
+  },
+  ".agents/skills/openspec-explore/SKILL.md": {
+    "mtime": 1798462592.4891078,
+    "seen": 1798465447.2425504,
+    "ast_hash": "4770449977820583c4c01b406fbe1ff2",
+    "semantic_hash": "4770449977820583c4c01b406fbe1ff2"
+  },
+  ".agents/skills/openspec-propose/SKILL.md": {
+    "mtime": 1798462592.4316902,
+    "seen": 1798465447.242553,
+    "ast_hash": "88f51a880956c1a19ffd418411cb3f59",
+    "semantic_hash": "88f51a880956c1a19ffd418411cb3f59"
+  },
+  ".agents/skills/openspec-sync-specs/SKILL.md": {
+    "mtime": 1798462592.4491456,
+    "seen": 1798465447.2425559,
+    "ast_hash": "250c53cc60577638994f606d2377c5e8",
+    "semantic_hash": "250c53cc60577638994f606d2377c5e8"
+  },
+  ".agents/skills/openspec-update-change/SKILL.md": {
+    "mtime": 1798462592.5137675,
+    "seen": 1798465447.2425582,
+    "ast_hash": "a8bb90d600ef084eb8ca8cf1e63a3828",
+    "semantic_hash": "a8bb90d600ef084eb8ca8cf1e63a3828"
+  },
+  ".zcode/skills/openspec-apply-change/SKILL.md": {
+    "mtime": 1798464921.8749259,
+    "seen": 1798465447.2425606,
+    "ast_hash": "87c01bdbc556c2a8293ab299aee79508",
+    "semantic_hash": "87c01bdbc556c2a8293ab299aee79508"
+  },
+  ".zcode/skills/openspec-archive-change/SKILL.md": {
+    "mtime": 1798464921.877921,
+    "seen": 1798465447.2425625,
+    "ast_hash": "c1c62ec6dd287f8806da64d9ff3c5ebc",
+    "semantic_hash": "c1c62ec6dd287f8806da64d9ff3c5ebc"
+  },
+  ".zcode/skills/openspec-explore/SKILL.md": {
+    "mtime": 1798464921.880445,
+    "seen": 1798465447.2425647,
+    "ast_hash": "4770449977820583c4c01b406fbe1ff2",
+    "semantic_hash": "4770449977820583c4c01b406fbe1ff2"
+  },
+  ".zcode/skills/openspec-propose/SKILL.md": {
+    "mtime": 1798464921.8839698,
+    "seen": 1798465447.2425675,
+    "ast_hash": "88f51a880956c1a19ffd418411cb3f59",
+    "semantic_hash": "88f51a880956c1a19ffd418411cb3f59"
+  },
+  ".zcode/skills/openspec-sync-specs/SKILL.md": {
+    "mtime": 1798464921.8869946,
+    "seen": 1798465447.2425697,
+    "ast_hash": "250c53cc60577638994f606d2377c5e8",
+    "semantic_hash": "250c53cc60577638994f606d2377c5e8"
+  },
+  ".zcode/skills/openspec-update-change/SKILL.md": {
+    "mtime": 1798464921.8915431,
+    "seen": 1798465447.2425718,
+    "ast_hash": "a8bb90d600ef084eb8ca8cf1e63a3828",
+    "semantic_hash": "a8bb90d600ef084eb8ca8cf1e63a3828"
+  },
+  "AGENTS.md": {
+    "mtime": 1798464919.6050398,
+    "seen": 1798465447.2425737,
+    "ast_hash": "d3cb5b63520901e4d48e936ffe77ee5a",
+    "semantic_hash": "d3cb5b63520901e4d48e936ffe77ee5a"
+  },
+  "GLOSSARY.md": {
+    "mtime": 1798462618.7986052,
+    "seen": 1798465447.2425761,
+    "ast_hash": "9fb0bd8b0173bdcd2c48c750c36b3a70",
+    "semantic_hash": "9fb0bd8b0173bdcd2c48c750c36b3a70"
+  },
+  "HANDOFF.md": {
+    "mtime": 1798462702.8417497,
+    "seen": 1798465447.2425783,
+    "ast_hash": "450179ea433d6a6fd1eef0e17905179e",
+    "semantic_hash": "450179ea433d6a6fd1eef0e17905179e"
+  },
+  "README.md": {
+    "mtime": 1798462703.532084,
+    "seen": 1798465447.2425802,
+    "ast_hash": "4e57068daf666c7f0d8209b4e5635c82",
+    "semantic_hash": "4e57068daf666c7f0d8209b4e5635c82"
+  },
+  "content/README.md": {
+    "mtime": 1798462634.159954,
+    "seen": 1798465447.2425823,
+    "ast_hash": "329cc1a3025a41a94bba68cf78fc4bf1",
+    "semantic_hash": "329cc1a3025a41a94bba68cf78fc4bf1"
+  },
+  "content/guidelines/README.md": {
+    "mtime": 1798462634.186243,
+    "seen": 1798465447.2425842,
+    "ast_hash": "91b203c9564842914c31bbc8dac96ec0",
+    "semantic_hash": "91b203c9564842914c31bbc8dac96ec0"
+  },
+  "content/templates/README.md": {
+    "mtime": 1798462634.2048693,
+    "seen": 1798465447.2425861,
+    "ast_hash": "346804dd590e3951fe665e883fb36613",
+    "semantic_hash": "346804dd590e3951fe665e883fb36613"
+  },
+  "docs/Activity-Themes-v0.1.md": {
+    "mtime": 1798460512.0538063,
+    "seen": 1798465447.242588,
+    "ast_hash": "636eeb457fafb98b5bb937a346f75759",
+    "semantic_hash": "636eeb457fafb98b5bb937a346f75759"
+  },
+  "docs/Architecture-v0.1.md": {
+    "mtime": 1798462634.083877,
+    "seen": 1798465447.2425914,
+    "ast_hash": "d69a6430035f25fd79c0bb4405330c48",
+    "semantic_hash": "d69a6430035f25fd79c0bb4405330c48"
+  },
+  "docs/Content-Model-v0.1.md": {
+    "mtime": 1798462220.5824015,
+    "seen": 1798465447.2425938,
+    "ast_hash": "423d86c745930dade51adcd4732aa4a8",
+    "semantic_hash": "423d86c745930dade51adcd4732aa4a8"
+  },
+  "docs/Ethics-Threat-Model-v0.1.md": {
+    "mtime": 1798460615.6178505,
+    "seen": 1798465447.242596,
+    "ast_hash": "2f725ce311b80f0bd06bea76bff1a0a8",
+    "semantic_hash": "2f725ce311b80f0bd06bea76bff1a0a8"
+  },
+  "docs/P0-Acceptance-Cases-v0.1.md": {
+    "mtime": 1798461659.9083855,
+    "seen": 1798465447.2425978,
+    "ast_hash": "c6718cbbcb83e81e2a572e61812ba098",
+    "semantic_hash": "c6718cbbcb83e81e2a572e61812ba098"
+  },
+  "docs/PRD-v0.1.md": {
+    "mtime": 1798459409.6120794,
+    "seen": 1798465447.2426002,
+    "ast_hash": "faf13d5e3592db7e79a2eed41ad9476c",
+    "semantic_hash": "faf13d5e3592db7e79a2eed41ad9476c"
+  },
+  "docs/PRD-v0.2.md": {
+    "mtime": 1798462634.085885,
+    "seen": 1798465447.2426019,
+    "ast_hash": "84f7eeef034d9a96929fdaf6d18c4358",
+    "semantic_hash": "84f7eeef034d9a96929fdaf6d18c4358"
+  },
+  "docs/Safety-Rules-v0.1.md": {
+    "mtime": 1798460512.0528016,
+    "seen": 1798465447.242604,
+    "ast_hash": "0550d870eee71c7928d48e721c4aec27",
+    "semantic_hash": "0550d870eee71c7928d48e721c4aec27"
+  },
+  "docs/adr/0001-fastapi-sqlite-fixed-workflow.md": {
+    "mtime": 1798462618.9410014,
+    "seen": 1798465447.2426062,
+    "ast_hash": "e9fdaf657a622b2d6040ee1af7814666",
+    "semantic_hash": "e9fdaf657a622b2d6040ee1af7814666"
+  },
+  "docs/adr/0002-adult-mediated-ai-and-anonymous-data.md": {
+    "mtime": 1798462618.9773824,
+    "seen": 1798465447.242608,
+    "ast_hash": "bab35b56a201db34c17d71f136048707",
+    "semantic_hash": "bab35b56a201db34c17d71f136048707"
+  },
+  "docs/adr/0003-deterministic-safety-gate.md": {
+    "mtime": 1798462619.009933,
+    "seen": 1798465447.2426102,
+    "ast_hash": "13fe7ed76e521c7e6d8d7b0c62ae3fcd",
+    "semantic_hash": "13fe7ed76e521c7e6d8d7b0c62ae3fcd"
+  },
+  "docs/adr/0004-content-root-folder.md": {
+    "mtime": 1798462619.0464892,
+    "seen": 1798465447.2426121,
+    "ast_hash": "a4e4367ff80866ed110afcd2208c0634",
+    "semantic_hash": "a4e4367ff80866ed110afcd2208c0634"
+  },
+  "docs/agents/domain.md": {
+    "mtime": 1798462618.8367183,
+    "seen": 1798465447.242614,
+    "ast_hash": "4cf43c942cf2c33268c811561bfdb3ce",
+    "semantic_hash": "4cf43c942cf2c33268c811561bfdb3ce"
+  },
+  "docs/agents/issue-tracker.md": {
+    "mtime": 1798464924.6040485,
+    "seen": 1798465447.2426164,
+    "ast_hash": "328478d56705dd16bb61d96325e799aa",
+    "semantic_hash": "328478d56705dd16bb61d96325e799aa"
+  },
+  "docs/agents/triage-labels.md": {
+    "mtime": 1798462618.9076746,
+    "seen": 1798465447.2426183,
+    "ast_hash": "d0d366c6266d02cdddd5678ec3ead32e",
+    "semantic_hash": "d0d366c6266d02cdddd5678ec3ead32e"
+  }
+}
