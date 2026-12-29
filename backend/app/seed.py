@@ -17,6 +17,7 @@ from app.models.db import (
     Organization,
     ParentFeedback,
     ParentTask,
+    Resource,
     SafetyReview,
     User,
 )
@@ -35,6 +36,7 @@ DEMO_CLASS_AGE_BAND = "4-5"
 
 def _clear_all(session: Session) -> None:
     for model in (
+        Resource,
         ParentFeedback,
         ParentTask,
         SafetyReview,

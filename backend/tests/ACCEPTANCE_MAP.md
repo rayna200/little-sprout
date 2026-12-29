@@ -1,6 +1,6 @@
 # P0 验收用例 → 测试映射（foundation + parent-tasks）
 
-> 对照 `docs/P0-Acceptance-Cases-v0.1.md`。已归档 `add-p0-foundation` 与当前 `add-p0-parent-tasks` 覆盖下列验收项；管理端只读/evals、真实 DeepSeek、前端与部署归后续变更。
+> 对照 `docs/P0-Acceptance-Cases-v0.1.md`。P0 全部变更（foundation、parent-tasks、admin-evals、frontend、deepseek、deploy-demo、gateway-layering、admin-resources）已覆盖下列验收项与补充能力；未验证边界见 `docs/Resume-Demo-v0.1.md`。
 
 ## 已覆盖
 
@@ -71,7 +71,7 @@
 ## 其他补充覆盖（foundation）
 
 - 启动配置 fail-fast、深配置缺 key 拒绝：`tests/test_config_platform.py`
-- 9 张表、无 `children`、唯一约束/审计列：`tests/test_config_platform.py::test_database_schema_tables_and_constraints`
+- 10 张表（含 `resources`）、无 `children`、唯一约束/审计列/资源表 CHECK 约束：`tests/test_config_platform.py::test_database_schema_tables_and_constraints`
 - seed 幂等 / reset：`tests/test_config_platform.py::test_seed_idempotent_reset_and_no_children`
 - 只读请求不写审计、日志脱敏、request_id/错误封装、请求体大小限制、health、body 限制：`tests/test_config_platform.py`
 - 内容包 12 模板矩阵、指南元数据、确定性检索、fail-fast：`tests/test_content_matrix.py`
@@ -94,9 +94,9 @@
 ## 前端与静态托管（PRD §10 / Architecture §10）
 
 - 前端工程构建（React 18 + Vite + TS + Ant Design 5 + React Router 6）：`frontend/package.json`、`src/`；`npm run build`（`tsc --noEmit && vite build`）通过生成 `frontend/dist`
-- 三端页面与交互（登录、教师活动列表/生成/保存、活动详情编辑/确认/归档/家长任务、班级匿名汇总、家长 `/p/:token`、管理员只读 `/admin`）：`frontend/src/pages/` 与 `src/api/`
-- FastAPI 静态托管与 SPA fallback、assets 类型、未知 API JSON、路径穿越防护、无 dist 场景：`backend/tests/test_frontend_hosting.py`（4 个测试）
-- 前端 HTTP 冒烟：uvicorn + 构建产物验证 `/`、`/login`、`/teacher/activities`、`/p/demo-token`、`/admin` 返回 index 且 `/assets/*.js` 正常加载
+- 三端页面与交互（登录、教师活动列表/生成/保存、活动详情编辑/确认/归档/家长任务、班级匿名汇总、家长 `/p/:token`、管理员只读 `/admin`、管理员资源库 `/admin/resources`）：`frontend/src/pages/` 与 `src/api/`
+- FastAPI 静态托管与 SPA fallback、assets 类型、未知 API JSON、路径穿越防护、无 dist 场景：`backend/tests/test_frontend_hosting.py`（4 个测试，覆盖 `/admin/resources` fallback）
+- 前端 HTTP 冒烟：uvicorn + 构建产物验证 `/`、`/login`、`/teacher/activities`、`/p/demo-token`、`/admin`、`/admin/resources` 返回 index 且 `/assets/*.js` 正常加载
 - 前端安全：源码无 `dangerouslySetInnerHTML` / `innerHTML`；JWT 仅 localStorage；不持久化家长 token
 
 
@@ -120,10 +120,23 @@
 - 演示 runbook、已验证事实、未验证/禁止宣称清单、简历 bullet 草稿：`docs/Resume-Demo-v0.1.md`
 - **未执行**：本机无 Docker CLI，未实际 `docker build/run`；真实 DeepSeek 联网探针需填 key；浏览器截图/人工 rubric 未执行（均已在 Resume-Demo 文档标注）
 
+## 管理员资源库（ADR-0005 / PRD M7、§5.2、§6.4、§14）
+
+- 权限与网关统一错误：未认证 401 / 教师 403 / 管理员 200；跨组织 404 `RESOURCE_NOT_FOUND`；错误 envelope + request_id：`tests/test_admin_resources.py::test_resource_permissions_org_isolation_and_gateway_errors`
+- 创建校验（类别/正文/URL/tags 限制）、强制 draft v1、`resource.create` 审计且不含正文：`tests/test_admin_resources.py::test_create_resource_validation_and_audit`
+- 列表搜索/类别/年龄/主题/状态/归档筛选、分页排序、默认排除归档、读操作不写审计：`tests/test_admin_resources.py::test_list_search_filter_pagination_archived_and_no_audit`
+- 详情/编辑版本+1 重置 draft/review/archive 状态机、409 不可变、重复归档/非草稿审核冲突、审计：`tests/test_admin_resources.py::test_update_version_reset_review_archive_and_immutability`
+- 导出/导入往返、非法全有或全无（零写入）、≤100 项、忽略内部字段、`resource.import` 审计：`tests/test_admin_resources.py::test_export_import_roundtrip_validation_and_audit`
+- 网关写限流（低阈值 429 `RATE_LIMITED`）且读接口不受影响：`tests/test_admin_resources.py::test_resource_write_rate_limit_via_gateway`
+- 只读边界与单一真源：`content/` 文件、`safety_rules.yaml`、已确认活动、家长反馈、账号不被资源 API 修改；既有 `/api/admin/*` 只读契约不变；mock 生成不受影响：`tests/test_admin_resources.py::test_readonly_boundaries_and_content_isolation`
+- 数据库/seed：10 张表含 `resources` 与 CHECK 约束、`seed --reset` 清理资源：`tests/test_config_platform.py`
+- 前端静态托管 `/admin/resources` SPA fallback：`tests/test_frontend_hosting.py`
+- 前端资源库页面（搜索筛选、表格、新建/编辑 Modal、审核/归档、导出下载、导入文件/粘贴 JSON、只读提示、无 `dangerouslySetInnerHTML`）：`frontend/src/pages/admin/AdminResourcesPage.tsx`、`npm run build` 通过
+
 ## 未覆盖与归属
 
 - **真实 DeepSeek API 联网探针**：adapter 已完成并用 mock HTTP 测试；需用户填真实 key/model 后运行 `python -m scripts.deepseek_probe` 核对
-- **管理端只读页面** → 后续前端变更；管理端只读 API 与双轨评测 runner 已在本变更覆盖
+- **资源库暂不接入生成检索、不提供物理删除/取消归档/版本历史表、不做浏览器自动化 E2E**（资源库管理端存储与页面已实现；后续接入需另立 ADR/变更）
 - **Docker 镜像实际构建/运行**（本机无 Docker；配置已提供并静态测试）、**浏览器截图**、**真实 DeepSeek 联网探针** → 需外部环境/凭据的手动步骤（见 `docs/Resume-Demo-v0.1.md`）
 - **浏览器自动化 E2E 与截图**（P0 以构建 + 静态托管测试 + HTTP 冒烟验收）→ 后续按需引入
 - **慢跑层真实模型评分/人工 rubric 结论** → `add-deepseek-provider` 接入真实模型后进行
@@ -133,4 +146,4 @@
 ## 运行结果（2026-12-29）
 
 - 命令：`cd backend && .venv\Scripts\python -m pytest -q`
-- 结果：**154 passed**
+- 结果：**161 passed**（154 + 新增资源库 7 项）

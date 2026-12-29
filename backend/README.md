@@ -1,9 +1,9 @@
 # LittleSprout Backend & Frontend — P0（mock provider）
 
-本目录实现 `add-p0-foundation` 与 `add-p0-parent-tasks` 变更的 FastAPI + SQLite 后端：
+本目录实现 P0（foundation、parent-tasks、admin-evals、frontend、deepseek、deploy-demo、gateway-layering、admin-resources）的 FastAPI + SQLite 后端：
 
-- 9 张 P0 表（不建 `children` 表），SQLite WAL + 外键约束
-- 用户名/密码登录、JWT、教师班级隔离、管理员只读边界
+- 10 张 P0 表（含管理端资源库 `resources`；不建 `children` 表），SQLite WAL + 外键约束
+- 用户名/密码登录、JWT、教师班级隔离、管理员只读运营边界 + 受控资源库 CRUD
 - 根目录 `content/` 只读加载、主题 × 年龄矩阵、确定性来源检索
 - 确定性安全审核引擎（SR-01~12、Age Gate、SR-W01~06、内容红线、来源校验）
 - LangGraph 固定生成流程 + **mock provider**（不访问网络、不接真实 DeepSeek）
@@ -12,6 +12,7 @@
 - 班级匿名汇总（活动/确认/任务计数、六桶状态分布、最近反馈）
 - 家长公开接口限流、日志 token 路径脱敏、审计脱敏
 - 管理员只读运营 API（overview/audit-logs/safety-rules/content-sources/eval-runs）
+- 管理员资源库 API（`/api/admin/resources`：CRUD、搜索筛选、版本、`draft → reviewed → archived`、JSON 导入导出；独立 `resources` 表，不接入生成、不读写 `content/`；写操作记审计并走网关限流）
 - 双轨评测 runner（`backend/evals/`）：快跑确定性用例 + 慢跑 provider 样例，JSON 报告输出
 - pytest 快跑验收测试
 - React 18 + Vite + TS + Ant Design 5 三端 SPA（`frontend/`，构建产物由 FastAPI 同源托管）
@@ -25,12 +26,12 @@
 
 | 模块 | 职责 |
 |---|---|
-| `setup.py` | `setup_gateway(app, settings)`：初始化日志、创建三个限流器（`app.state.login_limiter` / `generation_limiter` / `parent_rate_limiter`）、注册请求中间件与异常处理器 |
+| `setup.py` | `setup_gateway(app, settings)`：初始化日志、创建四个限流器（`app.state.login_limiter` / `generation_limiter` / `parent_rate_limiter` / `admin_resource_rate_limiter`）、注册请求中间件与异常处理器 |
 | `middleware.py` | HTTP 中间件：`X-Request-Id`/request_id、请求体大小限制（413）、结构化请求日志、未捕获异常 500 兜底 |
 | `handlers.py` | 统一异常处理器：`AppError`、`RequestValidationError`、`StarletteHTTPException`、未捕获异常 |
-| `errors.py` | `AppError`、`ERROR_STATUS_CODES`、`error_envelope()` 统一错误响应格式 |
-| `deps.py` | 鉴权与基础依赖：`get_settings`、`get_content_pack`、`get_db`、`get_current_user`、`require_teacher`、`require_teacher_or_admin`、`require_admin` |
-| `rate_limit.py` | `LoginRateLimiter`、`GenerationRateLimiter`、`ParentRateLimiter`（进程内限流） |
+| `errors.py` | `AppError`、`ERROR_STATUS_CODES`（含 `RESOURCE_NOT_FOUND` 404 / `RESOURCE_IMMUTABLE` 409）、`error_envelope()` 统一错误响应格式 |
+| `deps.py` | 鉴权与基础依赖：`get_settings`、`get_content_pack`、`get_db`、`get_current_user`、`require_teacher`、`require_teacher_or_admin`、`require_admin`、`admin_write_rate_limit` |
+| `rate_limit.py` | `LoginRateLimiter`、`GenerationRateLimiter`、`ParentRateLimiter`、`AdminWriteRateLimiter`（进程内限流） |
 | `logging.py` | `littlesprout` 结构化日志配置、`redact_log_path()` 家长 token 路径脱敏、`log_request()` |
 
 - 依赖方向：`api/*` 路由使用 `app.gateway.deps` 与 `app.gateway.errors`；`services/`、`core/security.py`、`agent/`、`evals/` 使用 `app.gateway.errors.AppError`；`gateway/` 不反向依赖 `application.py`/`api/`。
@@ -69,6 +70,8 @@ copy .env.example .env                     # Git Bash: cp .env.example .env
 #   PARENT_TASK_TTL_DAYS=7
 #   PARENT_RATE_LIMIT_REQUESTS=60
 #   PARENT_RATE_LIMIT_WINDOW_SECONDS=60
+#   ADMIN_RESOURCE_RATE_LIMIT_REQUESTS=60
+#   ADMIN_RESOURCE_RATE_LIMIT_WINDOW_SECONDS=60
 
 python -m app.seed
 uvicorn app.main:app --reload --port 8000
@@ -93,6 +96,18 @@ uvicorn app.main:app --reload --port 8000
 - `GET http://127.0.0.1:8000/api/admin/safety-rules` — 规则版本与摘要
 - `GET http://127.0.0.1:8000/api/admin/content-sources` — 模板/指南来源列表
 - `GET http://127.0.0.1:8000/api/admin/eval-runs` — 最近评测报告列表（读取 `evals/reports/*.json`）
+
+**管理端资源库（仅 admin；写接口走网关限流）**
+
+- `GET http://127.0.0.1:8000/api/admin/resources` — 搜索/筛选/分页（`q` / `category` / `age_band` / `theme` / `status` / `include_archived` / `page` / `page_size`）
+- `POST http://127.0.0.1:8000/api/admin/resources` — 新建资源（强制 `draft` v1；`resource.create` 审计）
+- `GET http://127.0.0.1:8000/api/admin/resources/export` — 导出 JSON（`format_version=1`；默认非归档，`include_archived=true` 含归档）
+- `POST http://127.0.0.1:8000/api/admin/resources/import` — 导入 ≤100 项 JSON（全量校验、事务创建 draft v1；`resource.import` 审计）
+- `GET/PATCH http://127.0.0.1:8000/api/admin/resources/:id` — 详情 / 编辑（版本+1 并重置 `draft`；已归档 409 `RESOURCE_IMMUTABLE`）
+- `POST http://127.0.0.1:8000/api/admin/resources/:id/review` — `draft → reviewed`
+- `POST http://127.0.0.1:8000/api/admin/resources/:id/archive` — 归档并写 `archived_at`（已归档 409）
+
+> 资源库仅操作独立 `resources` 表；`content/`、`safety_rules.yaml`、审计日志、已确认活动、家长反馈与账号/班级均不可经资源库修改；资源库暂不接入生成检索（ADR-0005）。教师调用 403、未认证 401、跨园 404 `RESOURCE_NOT_FOUND`；写限流超限 429 `RATE_LIMITED`。
 
 **家长任务**
 
@@ -135,10 +150,10 @@ npm run dev        # 开发：http://127.0.0.1:5173，/api 代理到 8000
 npm run build      # 类型检查 + 构建到 frontend/dist
 ```
 
-- 构建后重启/保持后端运行即可通过 FastAPI 同源访问：`/login`、`/teacher/activities`、`/teacher/activities/:id`、`/teacher/classes/:id`、`/p/:token`、`/admin`
-- 页面路由：教师登录/生成候选/保存/编辑/确认/归档/家长任务与班级匿名汇总；家长移动响应式匿名任务页；管理员只读运营与评测页
+- 构建后重启/保持后端运行即可通过 FastAPI 同源访问：`/login`、`/teacher/activities`、`/teacher/activities/:id`、`/teacher/classes/:id`、`/p/:token`、`/admin`、`/admin/resources`
+- 页面路由：教师登录/生成候选/保存/编辑/确认/归档/家长任务与班级匿名汇总；家长移动响应式匿名任务页；管理员只读运营与评测页 + `/admin/resources` 资源库 CRUD/搜索筛选/版本/审核/归档/导入导出
 - 静态托管配置：`FRONTEND_DIST_DIR`（默认 `frontend/dist`）；无构建产物时 API 仍正常工作
-- 前端不调用任何写管理端接口；不使用 `dangerouslySetInnerHTML`，文本默认转义
+- 前端仅管理员资源库页调用受控管理写接口；教师端/家长端不调用管理写接口；不使用 `dangerouslySetInnerHTML`，文本默认转义
 
 ## 端到端演示脚本与 Docker
 
@@ -200,11 +215,12 @@ cd F:\little-sprout\backend
 .venv\Scripts\python -m pytest -q
 ```
 
-当前快跑套件 **154 passed**；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
+当前快跑套件 **161 passed**（原 154 + 管理员资源库 7 项新建测试；`tests/test_config_platform.py` 同步断言 10 张表）；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
 
 ## 当前未包含（归属后续变更）
 
 - 真实 DeepSeek API 联网探针需用户提供 key/model 后运行 `python -m scripts.deepseek_probe`（adapter 与 mock HTTP 测试已完成）
 - Docker 镜像实际构建/运行（本机无 Docker；配置已提供并静态校验）、浏览器截图与真实 DeepSeek 联网探针 → 需外部环境/凭据的手动步骤
 - 慢跑层真实模型评分与人工 rubric 结论 → 需要真实 DeepSeek + 人工评审
-- 6 条阻塞 gap 的实现决策见 `openspec/changes/archive/2026-12-29-add-p0-foundation/design.md` 第 12 节；parent-tasks 决策见 `openspec/changes/add-p0-parent-tasks/design.md`
+- 资源库暂不接入生成检索、不提供物理删除/取消归档/资源历史版本表（仅 `version` 号 + `audit_logs`）；不与 `content/` 同步（ADR-0005）；未做浏览器自动化 E2E
+- 6 条阻塞 gap 的实现决策见 `openspec/changes/archive/2026-12-29-add-p0-foundation/design.md` 第 12 节；parent-tasks 决策见 `openspec/changes/archive/2026-12-29-add-p0-parent-tasks/design.md`；资源库决策见 `docs/adr/0005-admin-resource-library.md` 与 `openspec/changes/archive/2026-12-29-add-p0-admin-resources/design.md`

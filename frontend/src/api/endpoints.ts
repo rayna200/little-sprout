@@ -15,12 +15,21 @@ import type {
   ParentPublicTask,
   ParentTaskCreateResponse,
   ParentTaskListResponse,
+  ResourceExportPayload,
+  ResourceImportResponse,
+  ResourceItem,
+  ResourceListParams,
+  ResourceListResponse,
+  ResourcePayload,
+  ResourceUpdatePayload,
   RevokeParentTaskResponse,
   SafetyRulesSummary,
   User,
 } from "./types";
 
-function queryString(params: Record<string, string | number | undefined>): string {
+function queryString(
+  params: Record<string, string | number | boolean | undefined>,
+): string {
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== "") search.set(key, String(value));
@@ -158,5 +167,50 @@ export const api = {
   },
   adminEvalRuns() {
     return apiRequest<EvalRunsResponse>("/api/admin/eval-runs");
+  },
+  listAdminResources(params: ResourceListParams = {}) {
+    return apiRequest<ResourceListResponse>(
+      `/api/admin/resources${queryString({ ...params })}`,
+    );
+  },
+  getAdminResource(id: string) {
+    return apiRequest<ResourceItem>(
+      `/api/admin/resources/${encodeURIComponent(id)}`,
+    );
+  },
+  createAdminResource(body: ResourcePayload) {
+    return apiRequest<ResourceItem>("/api/admin/resources", {
+      method: "POST",
+      body,
+    });
+  },
+  updateAdminResource(id: string, body: ResourceUpdatePayload) {
+    return apiRequest<ResourceItem>(
+      `/api/admin/resources/${encodeURIComponent(id)}`,
+      { method: "PATCH", body },
+    );
+  },
+  reviewAdminResource(id: string) {
+    return apiRequest<ResourceItem>(
+      `/api/admin/resources/${encodeURIComponent(id)}/review`,
+      { method: "POST" },
+    );
+  },
+  archiveAdminResource(id: string) {
+    return apiRequest<ResourceItem>(
+      `/api/admin/resources/${encodeURIComponent(id)}/archive`,
+      { method: "POST" },
+    );
+  },
+  exportAdminResources(includeArchived = false) {
+    return apiRequest<ResourceExportPayload>(
+      `/api/admin/resources/export${queryString({ include_archived: includeArchived })}`,
+    );
+  },
+  importAdminResources(payload: ResourceExportPayload) {
+    return apiRequest<ResourceImportResponse>("/api/admin/resources/import", {
+      method: "POST",
+      body: payload,
+    });
   },
 };

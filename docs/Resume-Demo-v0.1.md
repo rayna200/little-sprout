@@ -15,27 +15,29 @@
 → Schema + 来源校验 + 确定性安全规则（Hard Block/Age Gate/Warning）
 → 教师编辑草稿（新版本重审）→ 显式确认 warnings → approved
 → 生成匿名家长任务（token 哈希/7天/可撤销）→ 家长查看与反馈（唯一 upsert）
-→ 教师查看班级匿名汇总；管理员只读查看计数/审计/规则/来源/评测
+→ 教师查看班级匿名汇总；管理员只读查看计数/审计/规则/来源/评测，并在受控资源库维护指南摘录/模板/参考资料
 ```
 
 ## 2. 当前交付状态（已实现）
 
-- 后端：FastAPI + Pydantic v2 + SQLAlchemy 2 + SQLite WAL，9 张表（不建 `children` 表）；JWT/bcrypt 登录、教师班级隔离、管理员只读、登录/生成/家长接口限流、统一错误/request_id、日志脱敏、审计。
+- 后端：FastAPI + Pydantic v2 + SQLAlchemy 2 + SQLite WAL，10 张表（含管理端资源库 `resources`，不建 `children` 表）；JWT/bcrypt 登录、教师班级隔离、管理员只读运营 + 受控资源库 CRUD、显式网关层 `backend/app/gateway/`、登录/生成/家长/管理员资源写接口限流、统一错误/request_id、日志脱敏、审计。
 - 确定性安全审核：SR-01~12 Hard Block、Age Gate、SR-W01~06 Warning、内容红线、来源校验；规则版本 `safety-rules-v0.1`。
 - 内容：根目录 `content/` 只读加载；12 个 P0 活动模板 + 5 条公开指南短摘录 + `safety_rules.yaml`（全部 `draft` / 待教研复核）。
 - 生成：LangGraph 固定流程 + mock provider；DeepSeek V4 Pro OpenAI-compatible provider adapter（httpx、`LLM_BASE_URL/LLM_API_KEY/LLM_MODEL`、JSON 模式、一次修复重试、超时/不可用错误映射）。
 - 家长匿名链路：32 字节随机 token（DB 只存 SHA-256）、7 天过期、可撤销、无效/过期/撤销统一 404、家长响应白名单、反馈唯一 upsert、班级匿名汇总（六桶状态分布 + 最近反馈）。
 - 管理只读与评测：`/api/admin/overview|audit-logs|safety-rules|content-sources|eval-runs`；`backend/evals/` 双轨评测 runner（26 条确定性快跑用例 + 10 正常/10 红队慢跑用例，JSON 报告）+ 快跑基线报告。
-- 前端：React 18 + Vite + TypeScript + Ant Design 5 + React Router 6 三端 SPA（`/login`、`/teacher/*`、`/p/:token`、`/admin`），FastAPI 同源静态托管 + SPA fallback。
-- OpenSpec：15 个主规格 / 80 条 Requirement（`openspec list --specs`），6 个已完成变更归档于 `openspec/changes/archive/`。
+- 管理员资源库：第 10 张表 `resources` + 8 个 `/api/admin/resources` 端点（CRUD、搜索筛选、分页、版本号、`draft → reviewed → archived`、归档不可变、JSON 导入导出、组织隔离、审计、网关写限流）；`/admin/resources` 最小管理页（搜索筛选/新建编辑/审核归档/导入导出/只读提示）；资源库独立于 `content/`、暂不接入生成（ADR-0005）。
+- 前端：React 18 + Vite + TypeScript + Ant Design 5 + React Router 6 SPA（`/login`、`/teacher/*`、`/p/:token`、`/admin`、`/admin/resources`），FastAPI 同源静态托管 + SPA fallback。
+- OpenSpec：17 个主规格 / 91 条 Requirement（`openspec list --specs`），7 个已完成变更归档于 `openspec/changes/archive/`。
 
 ## 3. 已验证事实（截至 2026-12-29）
 
-- 后端测试：`cd backend && .venv\Scripts\python -m pytest -q` → **154 passed**（含 SEC-01~20、INJ 适用项、ACL-01~12、FUNC-01~10 的自动化覆盖；慢跑人工评分除外）。
+- 后端测试：`cd backend && .venv\Scripts\python -m pytest -q` → **161 passed**（含 SEC-01~20、INJ 适用项、ACL-01~12、FUNC-01~10 的自动化覆盖与管理员资源库 7 项测试；慢跑人工评分除外）。
 - 快跑评测：`.venv\Scripts\python -m evals.runner --layer fast` → **26/26 passed**，基线报告 `backend/evals/reports/fast-*.json`（status=passed、engine_version=safety-rules-v0.1）。
-- 前端构建：`cd frontend && npm run build`（`tsc --noEmit && vite build`）成功；最近构建产物：`dist/index.html` 0.42 kB、CSS 3.79 kB、JS 1,061.11 kB（gzip 329.12 kB）。
-- 本地演示冒烟：uvicorn（mock provider）+ FastAPI 静态托管构建产物；`python -m scripts.demo_flow --base-url http://127.0.0.1:8000` 完成 13 个步骤（health → teacher login → classes → generate 3 passed → save → approve → create parent task → parent view → feedback → parent view after feedback → class overview → admin overview → admin eval-runs），输出无密码/JWT/家长 token；SPA 路由 `/`、`/login`、`/teacher/activities`、`/p/<token>`、`/admin` 与 `/assets/*.js` 均返回 200，未知 `/api/*` 返回统一 JSON 404。
-- OpenSpec：`openspec validate --specs` 通过（15 个 spec）；`openspec validate <change> --strict` 各变更通过后归档。
+- 前端构建：`cd frontend && npm run build`（`tsc --noEmit && vite build`）成功；最近构建产物：`dist/index.html` 0.42 kB、CSS 3.79 kB、JS 1,098.77 kB（gzip 339.81 kB，Vite 仅提示 chunk >500 kB 非阻塞）。
+- 本地演示冒烟：uvicorn（mock provider）+ FastAPI 静态托管构建产物；`python -m scripts.demo_flow --base-url http://127.0.0.1:8000` 完成 13 个步骤（health → teacher login → classes → generate 3 passed → save → approve → create parent task → parent view → feedback → parent view after feedback → class overview → admin overview → admin eval-runs），输出无密码/JWT/家长 token；SPA 路由 `/`、`/login`、`/teacher/activities`、`/p/<token>`、`/admin`、`/admin/resources` 与 `/assets/*.js` 均返回 200，未知 `/api/*` 返回统一 JSON 404。
+- 资源库 HTTP 冒烟：管理员登录后 `/api/admin/resources` 创建→搜索→详情→编辑(v2/draft)→审核→导出（无内部 ID）→导入→归档→缺失 404 `RESOURCE_NOT_FOUND` 全链路通过；教师调用 403、未认证 401；`/api/admin/overview` 与 mock 生成 3 候选保持正常。
+- OpenSpec：`openspec validate --specs` 通过（17 个 spec / 91 条 Requirement）；`openspec validate <change> --strict` 各变更通过后归档（7 个已完成变更）。
 
 ## 4. 演示 Runbook
 
@@ -65,7 +67,7 @@ cd F:\little-sprout\backend
 
 浏览器访问：
 - 教师/管理员登录：`http://127.0.0.1:8000/login`（`teacher_demo / demo-pass-123`、`admin_demo / demo-admin-pass-123`，仅本地演示）
-- 教师工作台：`/teacher/activities`；家长页使用活动详情生成的一次性链接 `/p/<token>`；管理只读页 `/admin`
+- 教师工作台：`/teacher/activities`；家长页使用活动详情生成的一次性链接 `/p/<token>`；管理只读页 `/admin`；管理员资源库 `/admin/resources`（从 `/admin` 的“资源库管理”入口进入）
 
 演示数据说明：`python -m app.seed --reset` 可清空并重建演示园所/账号/班级。
 
@@ -125,16 +127,18 @@ cd F:\little-sprout\backend
 - ❌ 性能目标（mock 生成 <1s、普通 API P95 <500ms 等）未做系统压测，不得写实测性能指标。
 - ❌ 内容与安全规则无幼教教研/保健人员复核，全部为 `draft`；不得宣称“官方认证课程”或替代教师现场判断。
 - ❌ 教材/绘本全文未复制；指南仅短摘录并标注来源，官方原文与链接仍待核对。
-- ❌ 未做浏览器自动化 E2E/截图（当前验证为构建 + 静态托管测试 + HTTP 冒烟 + 人工浏览器检查）。
+- ❌ 未做浏览器自动化 E2E/截图（当前验证为构建 + 静态托管测试 + HTTP 冒烟 + 人工浏览器检查）；资源库页面同样仅通过构建与接口冒烟验证。
+- ❌ 资源库暂未接入生成检索、不提供物理删除/取消归档/历史版本表，不与 `content/` 同步；不得写“资源库内容驱动活动生成”。
 - ❌ 未配置真实 HTTPS/生产级会话加固（JWT 存 localStorage）；不得写“生产级多租户 SaaS”。
 
 ## 6. 简历 Bullet 草稿（仅基于已复核事实，发布前按实际演示调整）
 
-1. **独立设计并实现幼儿园教师科学探究活动与家园共育 MVP（LittleSprout）**：基于 FastAPI + SQLite + React 18/Vite/TypeScript/Ant Design 5 的模块化架构，提供教师活动生成/审核/版本管理工作台、匿名家长任务与反馈页、管理员只读运营页，前后端同源单容器交付。
-2. **设计并落地确定性安全审核引擎**：以规则版本化配置实现 12 条 Hard Block、三年龄段 Age Gate、6 类 Warning、内容红线与来源校验，强制“LLM 只生成候选 + 教师显式确认 + approved 不可变”，覆盖 SEC-01~20、ACL-01~12、FUNC-01~10 等验收用例（后端 pytest 154 passed）。
+1. **独立设计并实现幼儿园教师科学探究活动与家园共育 MVP（LittleSprout）**：基于 FastAPI + SQLite + React 18/Vite/TypeScript/Ant Design 5 的模块化架构与显式网关层，提供教师活动生成/审核/版本管理工作台、匿名家长任务与反馈页、管理员只读运营页与受控资源库，前后端同源单容器交付。
+2. **设计并落地确定性安全审核引擎**：以规则版本化配置实现 12 条 Hard Block、三年龄段 Age Gate、6 类 Warning、内容红线与来源校验，强制“LLM 只生成候选 + 教师显式确认 + approved 不可变”，覆盖 SEC-01~20、ACL-01~12、FUNC-01~10 等验收用例（后端 pytest 161 passed）。
 3. **实现受控 LLM 生成编排与 provider 抽象**：LangGraph 固定小流程（normalize → retrieve → generate → validate → safety_review → response），mock/DeepSeek OpenAI-compatible 双 provider，支持结构化 JSON、一次修复重试、超时/不可用错误映射与密钥脱敏；附带可配置探针脚本与 mock HTTP 测试。
 4. **落地匿名家长链路与可审计状态机**：32 字节随机 token 仅存 SHA-256、7 天过期/可撤销/统一 404、响应白名单、反馈唯一 upsert 与班级六桶匿名汇总；全链路审计脱敏与日志 token 路径遮蔽。
-5. **建立双轨评测与 OpenSpec 规格体系**：15 个能力规格 / 80 条 Requirement 全部归档；快跑层 26 条确定性评测用例 + 慢跑层 10 正常/10 红队样例与 JSON 报告，管理员只读查看评测结果。
+5. **建立双轨评测与 OpenSpec 规格体系**：17 个能力规格 / 91 条 Requirement 全部归档；快跑层 26 条确定性评测用例 + 慢跑层 10 正常/10 红队样例与 JSON 报告，管理员只读查看评测结果。
+6. **管理中心端资源库**：独立 `resources` 表 + 8 个管理员接口 + `/admin/resources` 页面，支持三类资源搜索筛选、版本号、`draft → reviewed → archived` 状态机、导入导出与审计；通过网关统一鉴权/限流/错误，并保持 `content/`、安全规则、审计与已确认活动只读边界。
 
 > 注意：发布前删除或替换任何与真实 DeepSeek/Docker/人工评审相关的表述；不得写“已在幼儿园试点/已提升儿童发展/生产级 SaaS”。
 
@@ -147,7 +151,7 @@ cd F:\little-sprout\backend
 3. `/teacher/activities/:id`：草稿编辑/安全审核/确认按钮与家长任务链接
 4. `/teacher/classes/cls_demo`：班级匿名汇总（计数 + 任务状态分布 + 最近反馈）
 5. `/p/:token` 家长移动端页面（匿名任务 + 反馈表单 + 隐私提示，需先创建任务获取有效 token）
-6. `/admin` 管理只读页（概览/审计/规则/来源/评测报告）
+6. `/admin` 管理只读页（概览/审计/规则/来源/评测报告）与 `/admin/resources` 资源库页（搜索筛选/新建编辑/审核归档/导入导出）
 7. `evals/reports/fast-*.json` 或 `/admin` 评测报告列表（26/26 passed）
 
 > 当前环境未执行浏览器自动化截图；上述为演示时手动截取清单。

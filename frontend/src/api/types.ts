@@ -350,3 +350,74 @@ export interface EvalReport {
 export interface EvalRunsResponse {
   reports: EvalReport[];
 }
+
+
+export type ResourceCategory =
+  | "guideline_excerpt"
+  | "activity_template"
+  | "reference";
+export type ResourceStatus = "draft" | "reviewed" | "archived";
+
+export interface ResourceItem {
+  id: string;
+  org_id: string;
+  category: ResourceCategory;
+  title: string;
+  summary: string | null;
+  body: string | null;
+  url: string | null;
+  age_band: AgeBand | null;
+  theme: string | null;
+  tags: string[];
+  source_note: string | null;
+  status: ResourceStatus;
+  version: number;
+  created_by: string;
+  updated_by: string;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+}
+
+export interface ResourceListParams {
+  q?: string;
+  category?: string;
+  age_band?: string;
+  theme?: string;
+  status?: string;
+  include_archived?: boolean;
+  page?: number;
+  page_size?: number;
+}
+
+export interface ResourceListResponse {
+  items: ResourceItem[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+export interface ResourcePayload {
+  category: ResourceCategory;
+  title: string;
+  summary?: string | null;
+  body?: string | null;
+  url?: string | null;
+  age_band?: AgeBand | null;
+  theme?: string | null;
+  tags?: string[];
+  source_note?: string | null;
+}
+
+export type ResourceUpdatePayload = Partial<ResourcePayload>;
+
+export interface ResourceExportPayload {
+  format_version: number;
+  exported_at?: string;
+  resources: Array<Record<string, unknown>>;
+}
+
+export interface ResourceImportResponse {
+  imported: number;
+  resource_ids: string[];
+}

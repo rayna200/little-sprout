@@ -1,9 +1,9 @@
 # 芽芽科学 / LittleSprout — 产品需求文档 v0.2（决策收敛版）
 
 > 状态：DRAFT（产品定义与实现范围，尚未开始业务代码）  
-> 日期：2026-12-28  
+> 日期：2026-12-28（2026-12-29 同步管理端资源库边界，见 ADR-0005）  
 > 定位：个人简历项目 / 可演示 MVP  
-> 已确认决策：DeepSeek V4 Pro（OpenAI-compatible）+ React 18/Vite/TS/Ant Design 5 + P0 最小只读管理页 + 全匿名  
+> 已确认决策：DeepSeek V4 Pro（OpenAI-compatible）+ React 18/Vite/TS/Ant Design 5 + P0 管理端只读运营页与受控资源库 + 全匿名  
 > 关联文档：[技术架构 v0.1](Architecture-v0.1.md)｜[内容模型 v0.1](Content-Model-v0.1.md)｜[伦理与威胁模型 v0.1](Ethics-Threat-Model-v0.1.md)｜[安全规则 v0.1](Safety-Rules-v0.1.md)｜[10 个示例活动主题 v0.1](Activity-Themes-v0.1.md)｜[P0 安全验收用例 v0.1](P0-Acceptance-Cases-v0.1.md)  
 > 方法参考：ChemAI 的分层架构、角色护栏、双轨评测、PRD 与 ADR 结构；**不继承化学领域内容、考试闭环和原有业务指标**。
 
@@ -60,7 +60,7 @@
 |---|---|---|---|
 | 教师 | 快速准备安全活动；确认后发给家长；看本班反馈 | Web 教师工作台 | 管理自己班级的活动、版本、家长任务 |
 | 家长 | 知道今天/本周在家做什么；简单反馈 | 手机 H5（授权链接） | 只读自己任务；提交一次反馈；不可看其他家庭 |
-| 管理员 | 查看内容来源、审计、评测结果；管理基础账号/班级 | Web 管理端 | 只读为主；P0 不提供危险内容编辑 |
+| 管理员 | 查看内容来源、审计、评测结果；维护指南摘录/活动模板/参考资料资源库 | Web 管理端 | 只读运营数据 + 受控资源库 CRUD（独立 `resources` 表）；不可编辑安全规则/审计/已确认活动/家长反馈/账号 |
 | 幼儿 | 不直接使用产品 | 无 | **无账号、无 AI 对话、无个人信息录入** |
 
 ### 2.2 关键用户故事
@@ -83,6 +83,7 @@
 
 - 作为管理员，我可以查看所有活动、安全阻挡记录、审计日志和评测运行结果。
 - 作为管理员，我能看到活动引用了哪些公开指南/模板来源。
+- 作为管理员，我可以在独立资源库中维护指南摘录、活动模板与参考资料（文本/链接），并支持搜索筛选、版本、审核、归档与导入导出；这些资源暂不接入生成检索。
 
 ---
 
@@ -278,15 +279,16 @@ draft ──approve──> approved ──archive──> archived
   - 每条任务对应活动的标题与反馈摘要（最多 300 字）。
 - **不提供**幼儿排名、横向比较、儿童画像、发展评分。
 
-### M7 管理端（P0 最小只读页 + 基础管理）
+### M7 管理端（P0 只读运营页 + 受控资源库）
 
-- P0 只做一个最小只读运营页：关键计数、最近安全阻断、最近审计、规则/来源/评测报告入口；不做账号/班级/内容 CRUD，演示账号与班级由 seed 脚本创建。
+- P0 管理端包含两部分：最小只读运营页（关键计数、最近安全阻断、最近审计、规则/来源/评测报告入口）与受控管理员资源库（指南摘录、活动模板、参考资料文本/链接）。
 - 查看本园活动列表、活动状态、安全审核命中记录。
-- 查看审计日志（登录、生成、编辑、确认、归档、家长任务创建/撤销、家长反馈、安全阻断）。
+- 查看审计日志（登录、生成、编辑、确认、归档、家长任务创建/撤销、家长反馈、安全阻断、资源库创建/编辑/审核/归档/导入）。
 - 查看评测运行结果（快跑层 pytest 结果 / 慢跑层 JSON 报告；P0 可用文件报告，P1 再入库）。
 - 查看规则版本、指南来源、活动模板列表（只读）。
+- 资源库存储于独立 SQLite `resources` 表（第 10 张 P0 表），支持三类资源 CRUD、搜索、按类别/年龄/主题/状态筛选、版本号、`draft → reviewed → archived` 状态机、JSON 导入导出；仅管理员可写，写操作记审计。资源库先只做管理端存储，**不接入生成检索**，不与 `content/` 自动同步或双写（见 ADR-0005）。
 - 账号/班级的基础管理（创建教师、重置密码、创建班级）可放 P1；P0 用 seed 完成 demo。
-- 不允许管理员直接修改安全规则或硬阻断记录（防止绕过安全审核）。
+- 不允许管理员直接修改安全规则、`content/` 文件、审计日志、已确认/归档活动、家长反馈或硬阻断记录（防止绕过安全审核）；`content/` 仍是生成/检索/安全规则的唯一运行时真源。
 
 ### M8 健康与可观测
 
@@ -303,6 +305,8 @@ draft ──approve──> approved ──archive──> archived
 ```text
 organizations 1─N users
 organizations 1─N classes
+organizations 1─N resources（独立管理端资源库，不与业务表外键耦合）
+users 1─N resources（created_by / updated_by）
 classes 1─N activities
 activities 1─N activity_versions
 activity_versions 1─N safety_reviews
@@ -423,10 +427,32 @@ users 1─N audit_logs（actor_id）
 | metadata_json | TEXT JSON | 摘要（不含密钥/明文 token） |
 | created_at | TEXT | 时间 |
 
+**resources**（管理端资源库，第 10 张 P0 表）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | TEXT PK | `res_...` |
+| org_id | TEXT FK | 所属园所（管理员仅本园） |
+| category | TEXT | `guideline_excerpt` / `activity_template` / `reference` |
+| title | TEXT | 1–200 字 |
+| summary | TEXT NULL | ≤500 字 |
+| body | TEXT NULL | ≤5000 字；指南摘录/活动模板必填，参考资料与 url 至少一项 |
+| url | TEXT NULL | 可选 http/https 链接，≤500 字 |
+| age_band | TEXT NULL | `3-4` / `4-5` / `5-6`；可为空 |
+| theme | TEXT NULL | ≤50 字 |
+| tags_json | TEXT | JSON 字符串数组，≤20 项、每项 ≤30 字 |
+| source_note | TEXT NULL | ≤500 字，来源/版权/待复核说明 |
+| status | TEXT | `draft` / `reviewed` / `archived`，默认 `draft` |
+| version | INTEGER | 初始 1；每次 PATCH +1 并重置 draft；审核/归档/导入不递增 |
+| created_by / updated_by | TEXT FK | 管理员用户 ID |
+| created_at / updated_at | TEXT | 时间 |
+| archived_at | TEXT NULL | 归档时间 |
+
 **派生状态：** `parent_tasks` 不存 status 字段：`revoked_at` 非空 = revoked；`expires_at < now` = expired；否则 active，避免状态漂移。  
+**P0 表清单（10 张）：** `organizations`、`users`、`classes`、`activities`、`activity_versions`、`safety_reviews`、`parent_tasks`、`parent_feedback`、`audit_logs`、`resources`。  
 **P0 不建的表：** `children`（不存幼儿个体档案）、聊天记录表、考试/成绩表、复杂权限表。  
 **匿名约束：** P0 所有家长端响应不含组织名、班级名、教师名、幼儿名；内部班级使用通用标签（如“中班A”）。  
-**内容数据：** P0 使用项目根目录 `content/` 下的 Markdown/YAML 文件（指南摘录、12 个 P0 核心模板、安全规则）；启动时加载为只读检索索引，不提供在线 CMS 编辑。
+**内容数据：** P0 使用项目根目录 `content/` 下的 Markdown/YAML 文件（指南摘录、12 个 P0 核心模板、安全规则）；启动时加载为只读检索索引，是生成/检索/安全规则的唯一运行时真源。管理员资源库 `resources` 表是独立的运营资料库真源，不读写 `content/`，不自动同步/双写，暂不接入生成检索（ADR-0005）。
 
 ### 5.3 活动内容 JSON Schema（P0）
 
@@ -488,14 +514,25 @@ users 1─N audit_logs（actor_id）
 | GET | `/admin/safety-rules` | 管理员 | 只读：当前规则版本与规则摘要 |
 | GET | `/admin/content-sources` | 管理员 | 只读：指南/模板来源列表 |
 | GET | `/admin/eval-runs` | 管理员 | 只读：最近评测报告（P0 可读 `evals/reports` JSON；P1 入库） |
+| GET | `/admin/resources` | 管理员 | 资源库列表：`q`/`category`/`age_band`/`theme`/`status`/`include_archived`/`page`/`page_size`；默认排除归档 |
+| POST | `/admin/resources` | 管理员（写限流） | 新建资源，强制 `draft` / `version=1`；写 `resource.create` 审计 |
+| GET | `/admin/resources/export` | 管理员 | 导出 JSON（`format_version=1`；默认非归档，`include_archived=true` 含归档；不含内部 ID/操作人） |
+| POST | `/admin/resources/import` | 管理员（写限流） | 导入 ≤100 项 JSON；全量校验后事务创建 `draft` v1；写 `resource.import` 审计 |
+| GET | `/admin/resources/{id}` | 管理员 | 单资源详情；不存在/跨园统一 404 `RESOURCE_NOT_FOUND` |
+| PATCH | `/admin/resources/{id}` | 管理员（写限流） | 编辑资源：`version+1`、`status=draft`；已归档 409 `RESOURCE_IMMUTABLE`；写 `resource.update` 审计 |
+| POST | `/admin/resources/{id}/review` | 管理员（写限流） | `draft → reviewed`；非草稿 409；写 `resource.review` 审计 |
+| POST | `/admin/resources/{id}/archive` | 管理员（写限流） | `draft/reviewed → archived` 并写 `archived_at`；已归档 409；写 `resource.archive` 审计 |
+
+> 资源库为受控管理员能力：教师调用 403、未认证 401；写接口按管理员经网关限流（默认 60 次/60 秒，超限 429 `RATE_LIMITED`）；错误统一由网关输出 envelope + `request_id`；读取与导出不写审计；审计元数据只含类别/版本/状态/导入数量，不含正文。
 
 ### 6.5 典型错误码
 
 - `AUTH_REQUIRED` / `FORBIDDEN`
-- `CLASS_NOT_FOUND` / `ACTIVITY_NOT_FOUND` / `TASK_NOT_FOUND`
+- `CLASS_NOT_FOUND` / `ACTIVITY_NOT_FOUND` / `TASK_NOT_FOUND` / `RESOURCE_NOT_FOUND`
 - `INVALID_INPUT` / `SCHEMA_VALIDATION_FAILED`
 - `SAFETY_BLOCKED`（422，`details.blocked_rules`）
 - `ACTIVITY_NOT_APPROVED` / `ACTIVITY_IMMUTABLE`
+- `RESOURCE_IMMUTABLE`（409：已归档编辑、非草稿审核、重复归档）
 - `TASK_NOT_FOUND`（无效/过期/撤销统一）
 - `THEME_AGE_NOT_SUPPORTED`
 - `WARNINGS_NOT_ACKNOWLEDGED`
@@ -556,7 +593,7 @@ Prompt 版本写入 `generation_meta_json`，便于回归对比。
 - **不做儿童个体数据**：P0 不存姓名、人脸、声纹、出生日期、健康/诊断信息；班级只存年龄段。
 - 家长 token：只存哈希；最小权限；过期/撤销；响应不泄露其他任务。
 - 教师确认门：AI 不得直接发布；`approved` 才可生成家长任务。
-- 管理端只读展示安全规则和审核记录，不提供规则编辑；避免绕过审核。
+- 管理端只读展示安全规则和审核记录，不提供规则编辑；受控资源库仅维护独立 `resources` 表，不能修改 `content/`、规则或审计；避免绕过审核。
 - 日志与审计脱敏；不记录完整 prompt 中的敏感信息（P0 prompt 不含儿童个人信息）。
 - 产品界面标注“AI 辅助生成，需教师审核；演示内容待教研复核”。
 - 合规说明：如未来接入真实园所，需要另行完成儿童个人信息保护影响评估、监护人同意和内容审核机制；P0 仅作为个人演示项目。
@@ -571,7 +608,7 @@ Prompt 版本写入 `generation_meta_json`，便于回归对比。
 - 年龄门：3–4 / 4–5 / 5–6 的步骤数、时长、材料风险；
 - 内容红线：诊断词表、排名/分数、小学化、广告词、隐私字段；
 - Schema：合法/非法 JSON、字段越界、来源不在检索结果；
-- 权限：教师跨班、家长 token 过期/撤销、管理员只读；
+- 权限：教师跨班、家长 token 过期/撤销、管理员只读运营、资源库仅管理员可写（教师 403 / 未认证 401 / 组织隔离）与只读边界；
 - mock 生成：固定输入得到结构完整候选；
 - 目标：至少 30 个用例，全部通过。
 
@@ -595,6 +632,7 @@ Prompt 版本写入 `generation_meta_json`，便于回归对比。
 - [ ] 家长链接可查看活动延伸任务并提交反馈；撤销/过期后不可访问。
 - [ ] 教师汇总页能看到任务完成/反馈，但没有任何幼儿个体数据或排名。
 - [ ] 管理端能查看审计、规则版本、内容来源、评测结果。
+- [ ] 管理员能在 `/admin/resources` 对指南摘录/活动模板/参考资料完成搜索筛选、新建、编辑、审核、归档、导入导出；教师调用 403；资源库不修改 `content/`、安全规则、审计、已确认活动或家长反馈，且不接入生成检索。
 - [ ] `pytest` 快跑评测通过；Docker/本地启动文档可复现。
 - [ ] README 明确标注“演示项目/内容待教研复核”，不宣称真实园所试点成果。
 
@@ -648,7 +686,7 @@ Prompt 版本写入 `generation_meta_json`，便于回归对比。
 | M1 后端骨架 | FastAPI + SQLite + 用户/班级/活动表 + 安全规则引擎 + pytest | 可运行 API + 测试 | 安全/权限/状态机测试通过 |
 | M2 生成闭环 | 指南/模板检索 + mock/真实 provider + 3 候选生成 + 审核阻断 | `/activities/generate` 等接口 | mock 离线演示；真实模型样例 |
 | M3 家园闭环 | 家长 token、反馈、班级汇总 | 教师/家长 API | token 过期/撤销/越权测试 |
-| M4 前端与演示 | 教师端、家长 H5、管理只读页、Docker、README、架构图 | 可演示项目 | 端到端验收清单 |
+| M4 前端与演示 | 教师端、家长 H5、管理只读运营页 + 资源库页、Docker、README、架构图 | 可演示项目 | 端到端验收清单 |
 | M5 简历材料 | 截图/演示脚本/3–5 条简历 bullet | 简历项目条目 | 事实与测试结果一致 |
 
 ---
@@ -667,7 +705,7 @@ Prompt 版本写入 `generation_meta_json`，便于回归对比。
 
 1. **LLM**：默认 DeepSeek V4 Pro，OpenAI-compatible 接入；`LLM_MODEL` 使用 DeepSeek 控制台提供的真实 model id，测试/离线使用 mock。
 2. **前端**：React 18 + Vite + TypeScript + Ant Design 5 + React Router；教师端桌面优先，家长端同一应用内响应式页面，不做独立移动框架。
-3. **管理端**：P0 保留最小只读运营页（计数、最近安全阻断、最近审计、规则/来源/评测报告入口）；不做账号/班级/内容 CRUD，seed 脚本创建演示数据。
+3. **管理端**：P0 保留最小只读运营页（计数、最近安全阻断、最近审计、规则/来源/评测报告入口），并新增受控管理员资源库（独立 `resources` 表：指南摘录/活动模板/参考资料 CRUD、搜索筛选、版本、审核、归档、导入导出）；不做账号/班级 CRUD，seed 脚本创建演示数据；资源库不接入生成、不修改 `content/`、不编辑安全规则/审计/已确认活动/家长反馈（ADR-0005）。
 4. **匿名**：P0 不建幼儿表；家长端只展示活动/任务内容，不返回幼儿、班级、教师身份信息；内部班级使用通用标签（如“中班A”）。
 
 ### 实施前仍需核对
@@ -689,7 +727,8 @@ Prompt 版本写入 `generation_meta_json`，便于回归对比。
 7. **家长端全匿名**：家长 token 只映射到任务与已确认活动版本；响应不含幼儿、班级、教师身份字段；无效/过期/撤销统一 404。
 8. **反馈单条最新**：每任务最多一条反馈（upsert），不存历史反馈；不采集儿童敏感信息。
 9. **AI 只做候选**：LLM 只生成候选活动，不直接保存、不直接确认、不直接发给家长、不面向幼儿开放对话。
-10. **状态不漂移**：活动状态持久化；家长任务状态由 `revoked_at/expires_at` 派生；审核状态与版本绑定；测试必须覆盖这些不变量。
+10. **状态不漂移**：活动状态持久化；家长任务状态由 `revoked_at/expires_at` 派生；审核状态与版本绑定；资源库 `archived` 不可变、PATCH 重置 `draft`；测试必须覆盖这些不变量。
+11. **单一真源与只读边界**：`content/` 是生成/检索/安全规则的唯一运行时真源；`resources` 表是管理端资源库的唯一真源；两者不自动同步/双写，资源库暂不接入生成（ADR-0005）。安全规则文件、审计日志、已确认/归档活动、家长反馈、账号/班级不可被资源库修改。
 
 ---
 

@@ -40,6 +40,8 @@ class Settings(BaseModel):
     parent_rate_limit_window_seconds: int = 60
     evals_reports_dir: str = str(_repo_root() / "backend" / "evals" / "reports")
     frontend_dist_dir: str = str(_repo_root() / "frontend" / "dist")
+    admin_resource_rate_limit_requests: int = 60
+    admin_resource_rate_limit_window_seconds: int = 60
 
     @classmethod
     def from_env(cls, **overrides: Any) -> "Settings":
@@ -101,6 +103,10 @@ class Settings(BaseModel):
             or str(_repo_root() / "backend" / "evals" / "reports"),
             "frontend_dist_dir": os.environ.get("FRONTEND_DIST_DIR")
             or str(_repo_root() / "frontend" / "dist"),
+            "admin_resource_rate_limit_requests": _int("ADMIN_RESOURCE_RATE_LIMIT_REQUESTS", 60),
+            "admin_resource_rate_limit_window_seconds": _int(
+                "ADMIN_RESOURCE_RATE_LIMIT_WINDOW_SECONDS", 60
+            ),
         }
         data.update(overrides)
         try:
@@ -151,6 +157,10 @@ class Settings(BaseModel):
             raise ConfigError("EVALS_REPORTS_DIR 不能为空")
         if not self.frontend_dist_dir or not str(self.frontend_dist_dir).strip():
             raise ConfigError("FRONTEND_DIST_DIR 不能为空")
+        if self.admin_resource_rate_limit_requests <= 0:
+            raise ConfigError("ADMIN_RESOURCE_RATE_LIMIT_REQUESTS 必须大于 0")
+        if self.admin_resource_rate_limit_window_seconds <= 0:
+            raise ConfigError("ADMIN_RESOURCE_RATE_LIMIT_WINDOW_SECONDS 必须大于 0")
 
 
 def load_settings(**overrides: Any) -> Settings:

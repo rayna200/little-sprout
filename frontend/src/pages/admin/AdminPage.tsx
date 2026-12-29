@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -33,6 +34,7 @@ import type {
 } from "../../api/types";
 
 export default function AdminPage() {
+  const navigate = useNavigate();
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [rules, setRules] = useState<SafetyRulesSummary | null>(null);
   const [sources, setSources] = useState<ContentSources | null>(null);
@@ -228,7 +230,14 @@ export default function AdminPage() {
 
   return (
     <div>
-      <AppHeader title="管理只读运营页" />
+      <AppHeader
+        title="管理只读运营页"
+        extra={
+          <Button type="primary" onClick={() => navigate("/admin/resources")}>
+            资源库管理
+          </Button>
+        }
+      />
       <div className="page-container">
         <Alert
           type="info"

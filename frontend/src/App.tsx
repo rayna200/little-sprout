@@ -7,6 +7,7 @@ import TeacherActivityDetailPage from "./pages/teacher/TeacherActivityDetailPage
 import TeacherClassOverviewPage from "./pages/teacher/TeacherClassOverviewPage";
 import ParentTaskPage from "./pages/parent/ParentTaskPage";
 import AdminPage from "./pages/admin/AdminPage";
+import AdminResourcesPage from "./pages/admin/AdminResourcesPage";
 
 function HomeRedirect() {
   const token = getToken();
@@ -55,6 +56,14 @@ export default function App() {
           element={
             <RequireAuth role="admin">
               <AdminPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/resources"
+          element={
+            <RequireAuth role="admin">
+              <AdminResourcesPage />
             </RequireAuth>
           }
         />

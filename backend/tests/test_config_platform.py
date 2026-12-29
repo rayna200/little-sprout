@@ -8,13 +8,19 @@ from sqlalchemy import func, inspect, select
 
 from app.application import create_app
 from app.core.config import ConfigError, load_settings
-from app.core.database import init_db, make_engine, make_session_factory
+from app.core.database import (
+    init_db,
+    make_engine,
+    make_session_factory,
+    utc_now_iso,
+)
 from app.models.db import (
     Activity,
     ActivityVersion,
     AuditLog,
     Classroom,
     Organization,
+    Resource,
     SafetyReview,
     User,
 )
@@ -32,6 +38,7 @@ EXPECTED_TABLES = {
     "parent_tasks",
     "parent_feedback",
     "audit_logs",
+    "resources",
 }
 
 
@@ -188,6 +195,16 @@ def test_database_schema_tables_and_constraints(tmp_path):
     )
     for col_name in ("approved_by", "approved_at", "archived_by", "archived_at"):
         assert col_name in metadata.tables["activities"].c
+    assert metadata.tables["resources"].c.id.primary_key is True
+    assert {col.name for col in metadata.tables["resources"].c} >= {
+        "org_id",
+        "category",
+        "title",
+        "status",
+        "version",
+        "tags_json",
+        "archived_at",
+    }
 
 
 def test_seed_idempotent_reset_and_no_children(tmp_path):
@@ -228,12 +245,31 @@ def test_seed_idempotent_reset_and_no_children(tmp_path):
     )
     assert saved.status_code == 201
 
+    with app.state.session_factory() as db:
+        db.add(
+            Resource(
+                id="res_seed_test",
+                org_id="org_demo",
+                category="reference",
+                title="测试资源",
+                tags_json="[]",
+                status="draft",
+                version=1,
+                created_by="usr_teacher_demo",
+                updated_by="usr_teacher_demo",
+                created_at=utc_now_iso(),
+                updated_at=utc_now_iso(),
+            )
+        )
+        db.commit()
+
     third = seed_database(app.state.session_factory, reset=True)
     assert "organization" in third["created"]
     with app.state.session_factory() as db:
         assert db.scalar(select(func.count()).select_from(Activity)) == 0
         assert db.scalar(select(func.count()).select_from(ActivityVersion)) == 0
         assert db.scalar(select(func.count()).select_from(SafetyReview)) == 0
+        assert db.scalar(select(func.count()).select_from(Resource)) == 0
         assert db.scalar(select(func.count()).select_from(Organization)) == 1
         assert db.scalar(select(func.count()).select_from(User)) == 2
 

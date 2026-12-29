@@ -64,3 +64,13 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
     if user.role != "admin":
         raise AppError("FORBIDDEN", "仅管理员可访问该资源", status_code=403)
     return user
+
+
+def admin_write_rate_limit(
+    request: Request,
+    user: User = Depends(require_admin),
+) -> User:
+    limiter = request.app.state.admin_resource_rate_limiter
+    if not limiter.allow(user.id):
+        raise AppError("RATE_LIMITED", "操作过于频繁，请稍后再试", status_code=429)
+    return user

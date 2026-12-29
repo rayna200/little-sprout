@@ -9,7 +9,16 @@ from fastapi.staticfiles import StaticFiles
 
 from app.agent.graph import build_generation_graph
 from app.agent.provider import LLMProvider, create_provider
-from app.api import activities, admin, auth, classes, health, parent, parent_tasks
+from app.api import (
+    activities,
+    admin,
+    admin_resources,
+    auth,
+    classes,
+    health,
+    parent,
+    parent_tasks,
+)
 from app.core.config import Settings, load_settings
 from app.core.database import init_db, make_engine, make_session_factory
 from app.gateway.errors import error_envelope
@@ -47,6 +56,7 @@ def create_app(
     app.include_router(parent_tasks.router, prefix="/api")
     app.include_router(parent.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
+    app.include_router(admin_resources.router, prefix="/api")
 
     dist_dir = Path(settings.frontend_dist_dir)
     index_file = dist_dir / "index.html"

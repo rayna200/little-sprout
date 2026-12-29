@@ -8,6 +8,7 @@ depend inward on this package; this package must not import application/api.
 from app.gateway.errors import ERROR_STATUS_CODES, AppError, error_envelope
 from app.gateway.logging import log_request, redact_log_path, setup_logging
 from app.gateway.rate_limit import (
+    AdminWriteRateLimiter,
     GenerationRateLimiter,
     LoginRateLimiter,
     ParentRateLimiter,
@@ -15,6 +16,7 @@ from app.gateway.rate_limit import (
 from app.gateway.setup import setup_gateway
 
 __all__ = [
+    "AdminWriteRateLimiter",
     "AppError",
     "ERROR_STATUS_CODES",
     "GenerationRateLimiter",

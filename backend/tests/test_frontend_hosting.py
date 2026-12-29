@@ -39,7 +39,14 @@ def test_static_hosting_spa_fallback_and_assets(tmp_path):
     app = create_app(make_settings(tmp_path, frontend_dist_dir=str(dist)))
     client = TestClient(app)
 
-    for path in ["/", "/login", "/teacher/activities", "/p/some-token", "/admin"]:
+    for path in [
+        "/",
+        "/login",
+        "/teacher/activities",
+        "/p/some-token",
+        "/admin",
+        "/admin/resources",
+    ]:
         response = client.get(path)
         assert response.status_code == 200, path
         assert "SPA INDEX" in response.text

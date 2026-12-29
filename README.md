@@ -2,7 +2,7 @@
 
 面向 3–6 岁幼儿园教师的科学探究活动与家园共育助手。
 
-当前阶段：P0 全栈（后端、家长任务、管理只读与双轨评测、三端 SPA、DeepSeek adapter、Docker 配置、演示脚本与简历材料）已完成；真实 DeepSeek API 探针需配置 key，Docker 镜像需在具备 Docker 的环境验证，内容待教研复核。
+当前阶段：P0 全栈（后端、家长任务、管理只读与双轨评测、显式网关层、管理员资源库 CRUD、三端 SPA、DeepSeek adapter、Docker 配置、演示脚本与简历材料）已完成；真实 DeepSeek API 探针需配置 key，Docker 镜像需在具备 Docker 的环境验证，内容待教研复核。
 
 ## 本地运行（P0 后端，mock 模式）
 
@@ -18,7 +18,7 @@ uvicorn app.main:app --reload --port 8000
 
 - 前端构建与开发：`cd frontend && npm install && npm run build`（产物 `frontend/dist` 由 FastAPI 同源托管；开发模式 `npm run dev` 代理 `/api` 到 8000）。
 - 详细步骤、演示账号（`teacher_demo` / `admin_demo`）与接口说明见 [backend/README.md](backend/README.md)。
-- 测试：`cd backend && .venv\Scripts\python -m pytest -q`（当前 154 passed）；验收映射见 [backend/tests/ACCEPTANCE_MAP.md](backend/tests/ACCEPTANCE_MAP.md)。
+- 测试：`cd backend && .venv\Scripts\python -m pytest -q`（当前 161 passed）；验收映射见 [backend/tests/ACCEPTANCE_MAP.md](backend/tests/ACCEPTANCE_MAP.md)。
 - 端到端演示脚本（服务启动后）：
   ```bash
   cd F:\little-sproutackend
@@ -43,6 +43,7 @@ uvicorn app.main:app --reload --port 8000
 - [幼儿活动安全规则 v0.1](docs/Safety-Rules-v0.1.md)
 - [10 个示例活动主题 v0.1](docs/Activity-Themes-v0.1.md)
 - [P0 安全验收用例 v0.1](docs/P0-Acceptance-Cases-v0.1.md)
+- [ADR-0005 管理端资源库与 content/ 单一真源边界](docs/adr/0005-admin-resource-library.md)
 
 ## 当前核心边界
 
@@ -50,6 +51,7 @@ uvicorn app.main:app --reload --port 8000
 - 活动内容必须经过确定性安全规则审核和教师确认。
 - 不做考试、排名、错题本、儿童画像或发展诊断。
 - 不采集真实幼儿敏感个人信息。
+- 管理端资源库独立存储于 `resources` 表，不接入生成检索、不修改 `content/`；安全规则、审计、已确认活动与家长反馈只读保护。
 
 ## 参考资料
 

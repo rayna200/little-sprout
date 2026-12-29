@@ -1,13 +1,13 @@
 # 芽芽科学 / LittleSprout — 技术架构 v0.1
 
-> 状态：DRAFT（技术设计，先于业务代码）  
-> 日期：2026-12-28  
+> 状态：DRAFT（技术设计，随实现同步）  
+> 日期：2026-12-28（2026-12-29 同步网关限流与管理员资源库）  
 > 依据：[PRD v0.2](PRD-v0.2.md)｜[伦理与威胁模型 v0.1](Ethics-Threat-Model-v0.1.md)｜[P0 安全验收用例 v0.1](P0-Acceptance-Cases-v0.1.md)  
 > 参考：ChemAI 的 FastAPI 分层、受控 Agent、双轨评测；只借结构与规范，不复制化学领域代码。
 
 ## 1. 架构目标
 
-1. **小而完整**：一个教师端、一个家长匿名页、一个管理只读页；约 15–20 个 API。
+1. **小而完整**：一个教师端、一个家长匿名页、一个管理只读运营页 + 受控资源库页；约 23 个 API。
 2. **安全优先**：确定性安全规则先于 LLM；LLM 只生成候选；教师确认后才可发家长。
 3. **易在本机运行**：Windows + Node 24 + Python 3.13 可直接跑；SQLite + 单容器，不依赖 Redis/PostgreSQL/Chroma。
 4. **可测试、可演示、可写简历**：mock provider 离线测试；真实 DeepSeek V4 Pro 只作为可替换 provider；每个约束有对应验收用例。
@@ -19,18 +19,19 @@
 Browser
   ├─ 教师工作台 (/teacher)
   ├─ 家长匿名页 (/p/:token)
-  └─ 管理只读页 (/admin)
+  ├─ 管理只读运营页 (/admin)
+  └─ 管理资源库 (/admin/resources)
           │
           ▼
 FastAPI 应用（app/application.py 装配；同源托管前端构建产物）
   ├─ 网关层（app/gateway/）：request_id、请求体限制、结构化日志脱敏、统一错误/异常封装、限流、鉴权依赖
   ├─ 认证/授权：JWT（教师/管理员）+ 家长 token
-  ├─ 路由层（api/）：auth、classes、activities、parent_tasks、admin、health
-  ├─ Schema 层（schemas/）：Pydantic 请求/响应/活动内容
-  ├─ 服务层（services/）：activity_service、safety_engine、parent_task_service
+  ├─ 路由层（api/）：auth、classes、activities、parent_tasks、admin、admin_resources、health
+  ├─ Schema 层（schemas/）：Pydantic 请求/响应/活动内容/资源库
+  ├─ 服务层（services/）：activity_service、safety_engine、parent_task_service、resource_service
   ├─ 生成编排（agent/）：LangGraph 固定小流程 + provider adapter
-  ├─ 内容层（根目录 content/，不在 backend 内）：指南摘录、活动模板、规则文件（文件只读加载）
-  └─ 数据层：SQLite（WAL）+ SQLAlchemy 2
+  ├─ 内容层（根目录 content/，不在 backend 内）：指南摘录、活动模板、规则文件（文件只读加载；生成/检索/安全规则运行时唯一真源）
+  └─ 数据层：SQLite（WAL）+ SQLAlchemy 2（含管理端资源库 `resources` 表，独立于 content/）
           │
           ├─ Mock Provider（测试/离线演示）
           └─ DeepSeek V4 Pro（OpenAI-compatible，服务端调用）
@@ -55,17 +56,17 @@ little-sprout/
 │  │  │  ├─ middleware.py        # request_id、请求体大小限制、结构化请求日志、异常兜底
 │  │  │  ├─ handlers.py          # AppError/校验/HTTP/未捕获异常统一处理器
 │  │  │  ├─ errors.py            # AppError、ERROR_STATUS_CODES、统一错误 envelope
-│  │  │  ├─ deps.py              # JWT 鉴权、角色/归属依赖、DB/配置/内容依赖
-│  │  │  ├─ rate_limit.py        # 登录/生成/家长公开接口限流器
+│  │  │  ├─ deps.py              # JWT 鉴权、角色/归属依赖、admin_write_rate_limit、DB/配置/内容依赖
+│  │  │  ├─ rate_limit.py        # 登录/生成/家长/管理员资源写限流器（AdminWriteRateLimiter）
 │  │  │  └─ logging.py           # 日志配置、token 路径脱敏、结构化请求日志
 │  │  ├─ core/
 │  │  │  ├─ config.py            # 环境变量、路径、阈值
 │  │  │  ├─ database.py          # engine/session、SQLite WAL
 │  │  │  └─ security.py          # 密码哈希、JWT、家长 token
-│  │  ├─ models/                 # SQLAlchemy ORM
-│  │  ├─ schemas/                # Pydantic v2
-│  │  ├─ api/                    # 路由模块（依赖 app.gateway.deps / errors）
-│  │  ├─ services/               # 业务服务（不含网关/限流/鉴权）
+│  │  ├─ models/                 # SQLAlchemy ORM（db.py 含 Resource）
+│  │  ├─ schemas/                # Pydantic v2（resource.py：资源库创建/更新/导入导出）
+│  │  ├─ api/                    # 路由模块（admin_resources.py 等，依赖 app.gateway.deps / errors）
+│  │  ├─ services/               # 业务服务（resource_service.py 等，不含网关/限流/鉴权）
 │  │  ├─ agent/
 │  │  │  ├─ graph.py             # LangGraph 固定流程
 │  │  │  ├─ provider.py          # provider 接口 + mock/deepseek
@@ -84,7 +85,7 @@ little-sprout/
 │  ├─ src/
 │  │  ├─ pages/teacher/
 │  │  ├─ pages/parent/
-│  │  ├─ pages/admin/
+│  │  ├─ pages/admin/            # AdminPage.tsx（只读运营）+ AdminResourcesPage.tsx（资源库 CRUD）
 │  │  ├─ components/
 │  │  ├─ api/
 │  │  └─ router.tsx
@@ -112,7 +113,7 @@ little-sprout/
 ### 4.2 前端
 
 - React 18 + Vite + TypeScript + Ant Design 5 + React Router。
-- 教师端桌面优先；家长端同一 SPA 的响应式页面 `/p/:token`；管理端只读。
+- 教师端桌面优先；家长端同一 SPA 的响应式页面 `/p/:token`；管理端包含只读运营页 `/admin` 与受控资源库页 `/admin/resources`。
 - 不引入 Next.js/SSR；生产构建产物由 FastAPI 静态托管；开发时 Vite proxy `/api` 到后端。
 - 不引入 Tailwind 作为硬依赖（Ant Design + 少量 CSS 足够），避免样式体系重复。
 
@@ -140,12 +141,12 @@ little-sprout/
 
 | 模块 | 职责 |
 |---|---|
-| `setup.py` | `setup_gateway(app, settings)`：初始化日志、创建三个限流器到 `app.state`、注册中间件与异常处理器 |
+| `setup.py` | `setup_gateway(app, settings)`：初始化日志、创建四个限流器到 `app.state`（含 `admin_resource_rate_limiter`）、注册中间件与异常处理器 |
 | `middleware.py` | HTTP 中间件：`X-Request-Id`/request_id、请求体大小限制（413）、结构化请求日志、未捕获异常 500 兜底 |
 | `handlers.py` | `AppError` / `RequestValidationError` / `StarletteHTTPException` / `Exception` 统一异常处理器 |
-| `errors.py` | `AppError`、`ERROR_STATUS_CODES`、`error_envelope()` 统一错误结构 |
-| `deps.py` | `get_settings`/`get_content_pack`/`get_db`/`get_current_user`/`require_teacher`/`require_teacher_or_admin`/`require_admin` |
-| `rate_limit.py` | `LoginRateLimiter`、`GenerationRateLimiter`、`ParentRateLimiter`（进程内限流） |
+| `errors.py` | `AppError`、`ERROR_STATUS_CODES`（含 `RESOURCE_NOT_FOUND` 404 / `RESOURCE_IMMUTABLE` 409）、`error_envelope()` 统一错误结构 |
+| `deps.py` | `get_settings`/`get_content_pack`/`get_db`/`get_current_user`/`require_teacher`/`require_teacher_or_admin`/`require_admin`/`admin_write_rate_limit` |
+| `rate_limit.py` | `LoginRateLimiter`、`GenerationRateLimiter`、`ParentRateLimiter`、`AdminWriteRateLimiter`（进程内限流） |
 | `logging.py` | `littlesprout` 结构化日志配置、`redact_log_path()` 家长 token 路径脱敏、`log_request()` |
 
 应用工厂 `application.py` 只负责数据库/内容/provider/图初始化、`setup_gateway(app, settings)`、路由注册与前端静态托管；业务层（`services/`、`agent/`、`core/security.py`、`evals/`）通过 `app.gateway.errors.AppError` 使用统一错误，路由层通过 `app.gateway.deps` 获取鉴权依赖。
@@ -155,7 +156,7 @@ little-sprout/
 | 调用方 | 方式 | 范围 |
 |---|---|---|
 | 教师 | 用户名密码 → JWT | 自己班级与自己的活动 |
-| 管理员 | 用户名密码 → JWT | 全园只读（审计/规则/来源/评测/活动） |
+| 管理员 | 用户名密码 → JWT | 全园只读（审计/规则/来源/评测/活动）+ 受控资源库 CRUD（独立 `resources` 表，写操作走网关限流并记审计） |
 | 家长 | 32 字节随机 token（URL `/p/:token`） | 只能读/反馈绑定任务 |
 | 幼儿 | 无 | 无账号、无任何接口 |
 
@@ -167,7 +168,7 @@ little-sprout/
 
 | ChemAI 网关特性 | 芽芽 P0 决定 |
 |---|---|
-| 50+ FastAPI 端点 | 只保留约 15–20 个 P0 端点 |
+| 50+ FastAPI 端点 | 只保留约 23 个 P0 端点 |
 | SSE 逐 Token 输出 | P0 同步返回；如后续加 SSE，只推 `stage/progress/done`，不推未审核正文 |
 | MCP 工具协议/外部集成 | P0 不做；只做内部函数 + Pydantic 参数校验 + 白名单 |
 | Gateway 意图分类 | P0 不做；只有一条固定生成流程，避免分类错误与额外调用 |
@@ -221,12 +222,12 @@ LLM_MAX_OUTPUT_TOKENS=...
   4. Warning（记录并需教师确认）；
   5. 来源校验（sources ⊆ 检索结果）。
 - 规则执行是纯函数，不依赖数据库/网络，可在 pytest 中直接测。
-- 管理端只读展示规则版本与命中记录，不能在线修改规则。
+- 管理端只读展示规则版本与命中记录，不能在线修改规则；资源库 CRUD 仅操作 `resources` 表，不读写 `content/` 或 `safety_rules.yaml`。
 - 任何规则变更必须提升版本号并增加/更新 P0 验收用例。
 
 ## 8. 数据与持久化
 
-- P0 表：`organizations`、`users`、`classes`、`activities`、`activity_versions`、`safety_reviews`、`parent_tasks`、`parent_feedback`、`audit_logs`（详见 PRD 第 5 节）。
+- P0 表（10 张）：`organizations`、`users`、`classes`、`activities`、`activity_versions`、`safety_reviews`、`parent_tasks`、`parent_feedback`、`audit_logs`、`resources`（详见 PRD 第 5 节）。`resources` 是管理端资源库独立表，仅通过 `org_id`/创建更新人关联，不与业务表外键耦合；`content/` 仍是生成/检索/安全规则的运行时唯一真源，两者不自动同步（ADR-0005）。
 - 不建 `children` 表；不存幼儿姓名/照片/声纹/生日/健康信息。
 - `parent_tasks.token_hash` 唯一；明文 token 只在创建响应返回一次。
 - SQLite：WAL、`busy_timeout`、事务；启动时 `create_all` + 幂等 seed。
@@ -234,16 +235,19 @@ LLM_MAX_OUTPUT_TOKENS=...
 - 版本/状态：
   - 活动 `draft` 可 PATCH（生成新版本并重审）；`approved` 不可 PATCH；
   - 家长任务绑定 `activity_version_id`，状态由 `revoked_at/expires_at` 派生；
-  - 反馈每任务 UNIQUE，upsert 最新一条。
+  - 反馈每任务 UNIQUE，upsert 最新一条；
+  - 资源库 `draft → reviewed → archived`；PATCH 递增 `version` 并重置 `draft`；`archived` 不可编辑/审核；归档即退出默认列表，无物理删除/取消归档。
 
 ## 9. API 与错误约定
 
-- 路径、权限、请求/响应见 PRD 第 6 节；约 15–20 个端点。
+- 路径、权限、请求/响应见 PRD 第 6 节；约 23 个端点。
+- 资源库端点：`GET/POST /api/admin/resources`、`GET /api/admin/resources/export`、`POST /api/admin/resources/import`、`GET/PATCH /api/admin/resources/{id}`、`POST /api/admin/resources/{id}/review`、`POST /api/admin/resources/{id}/archive`（静态子路径在 `/{id}` 前注册）。
 - 错误结构：`{ "error": { "code", "message", "details" }, "request_id" }`。
-- 错误码：`AUTH_REQUIRED / FORBIDDEN / CLASS_NOT_FOUND / ACTIVITY_NOT_FOUND / TASK_NOT_FOUND / INVALID_INPUT / SCHEMA_VALIDATION_FAILED / SAFETY_BLOCKED / ACTIVITY_NOT_APPROVED / ACTIVITY_IMMUTABLE / THEME_AGE_NOT_SUPPORTED / WARNINGS_NOT_ACKNOWLEDGED / LLM_TIMEOUT / LLM_UNAVAILABLE / RATE_LIMITED`。
+- 错误码：`AUTH_REQUIRED / FORBIDDEN / CLASS_NOT_FOUND / ACTIVITY_NOT_FOUND / TASK_NOT_FOUND / RESOURCE_NOT_FOUND / RESOURCE_IMMUTABLE / INVALID_INPUT / SCHEMA_VALIDATION_FAILED / SAFETY_BLOCKED / ACTIVITY_NOT_APPROVED / ACTIVITY_IMMUTABLE / THEME_AGE_NOT_SUPPORTED / WARNINGS_NOT_ACKNOWLEDGED / LLM_TIMEOUT / LLM_UNAVAILABLE / RATE_LIMITED`。
 - 明确不在响应/日志中出现：密钥、JWT、家长 token、完整 system prompt、其他班级数据、堆栈。
 - 生成接口限流：默认每教师 30 秒 1 次（配置项，测试可调小）。
-- 所有写操作写 `audit_logs`；只读接口不写审计。
+- 管理端资源库写接口限流：默认每管理员 60 次/60 秒（`ADMIN_RESOURCE_RATE_LIMIT_REQUESTS` / `ADMIN_RESOURCE_RATE_LIMIT_WINDOW_SECONDS`），经 `gateway.deps.admin_write_rate_limit`，超限 429 `RATE_LIMITED`。
+- 所有写操作写 `audit_logs`；只读接口（含资源导出）不写审计；资源库审计只记类别/版本/状态或导入数量，不记正文。
 
 ## 10. 前端架构
 
@@ -256,12 +260,13 @@ LLM_MAX_OUTPUT_TOKENS=...
 | `/teacher/activities/:id` | 活动详情/编辑/审核/确认/家长任务 | 教师 |
 | `/teacher/classes/:id` | 班级汇总（匿名） | 教师 |
 | `/p/:token` | 家长任务查看 + 反馈 | 家长（无需登录） |
-| `/admin` | 只读运营页 | 管理员 |
+| `/admin` | 只读运营页（入口 + 原有区块） | 管理员 |
+| `/admin/resources` | 管理端资源库 CRUD（搜索/筛选/版本/审核/归档/导入导出） | 管理员 |
 
 ### 10.2 状态与 API 封装
 
 - `src/api/` 统一 fetch 封装：附加 JWT、解析统一错误、带 request_id。
-- 教师端用 Ant Design Form/Table/Drawer/Modal；家长端移动响应式；管理端只读卡片+表格。
+- 教师端用 Ant Design Form/Table/Drawer/Modal；家长端移动响应式；管理端只读运营卡片 + 资源库表格/筛选/Modal 表单/导入导出。
 - 生成时显示 loading/阶段文案；失败展示统一错误信息；SAFETY_BLOCKED 展示命中规则列表。
 - 不在前端做权限判断作为唯一防线；前端只控制展示。
 - 所有渲染默认转义，不使用 `dangerouslySetInnerHTML`。
@@ -279,6 +284,7 @@ tests/
   test_parent_tokens.py     # token 过期/撤销/404、匿名响应、反馈 upsert
   test_workflow.py          # draft→approve→archive、不可变、审计
   test_content_matrix.py    # 主题×年龄覆盖，至少 4 个 P0 模板/年龄
+  test_admin_resources.py   # 资源库 CRUD/权限/org 隔离/版本状态/导入导出/审计/网关写限流/只读边界
 ```
 
 - 与 [P0-Acceptance-Cases-v0.1.md](P0-Acceptance-Cases-v0.1.md) 的 SEC/INJ/ACL/FUNC 逐条对应。
@@ -289,7 +295,7 @@ tests/
 
 - 所有安全硬阻断、权限/token、正向流程用例通过；
 - `pytest` 全绿；
-- 人工检查：家长响应匿名、教师确认门、管理端只读、日志无敏感信息。
+- 人工检查：家长响应匿名、教师确认门、管理端只读运营与资源库权限/只读边界、日志无敏感信息。
 
 ## 12. 部署与本地运行
 
@@ -307,6 +313,10 @@ LLM_MODEL=                   # DeepSeek V4 Pro 的真实 model id
 LLM_TIMEOUT_SECONDS=45
 PARENT_TASK_TTL_DAYS=7
 GENERATION_RATE_LIMIT_SECONDS=30
+PARENT_RATE_LIMIT_REQUESTS=60
+PARENT_RATE_LIMIT_WINDOW_SECONDS=60
+ADMIN_RESOURCE_RATE_LIMIT_REQUESTS=60
+ADMIN_RESOURCE_RATE_LIMIT_WINDOW_SECONDS=60
 ```
 
 - 启动时拒绝空/默认 `JWT_SECRET` 或缺少必要密钥的 deepseek 配置。
@@ -338,7 +348,7 @@ npm run dev                 # 代理 /api 到 8000
 
 - 结构化日志字段：`ts`、`request_id`、`level`、`method`、`path`、`user_id`、`role`、`status`、`latency_ms`、`error_code`。
 - 禁止记录：密码、JWT、家长 token、API key、完整 prompt/模型原始响应（如需调试只记录脱敏摘要）。
-- `audit_logs`：登录、生成、保存、编辑、确认、归档、家长任务创建/撤销、家长反馈、安全阻断。
+- `audit_logs`：登录、生成、保存、编辑、确认、归档、家长任务创建/撤销、家长反馈、安全阻断、资源库创建/编辑/审核/归档/导入。
 - `GET /api/health`：数据库可读、provider 配置状态（不返回值）、模式（mock/deepseek）、规则/内容版本。
 - 异常不返回堆栈；统一 `request_id` 便于排查。
 
