@@ -117,3 +117,67 @@
 
 - DeepSeek V4 Pro 的真实 `LLM_MODEL`、JSON/structured output 行为、超时与成本：留待 `add-deepseek-provider` 技术探针确认，不阻塞本变更。
 - 指南摘录的官方原文措辞、官方 URL 与引用长度需人工核对，本变更先提供标注 `draft` 的短摘录占位内容。
+
+## 12. Gap 阻塞项决策（2026-12-29）
+
+按 PRD §14 逻辑一致性约束（审核绑定版本、生成不落库、不信任客户端、服务端重审、状态不漂移）作如下决定，并据此实现：
+
+### C-02 审核结果落库范围
+
+- `safety_reviews` 只保存**已持久化的 `activity_versions`** 的审核记录；P0 每个版本创建时生成且仅一条 `safety_review`，绑定该版本。
+- 生成/保存/PATCH 被阻断且未创建版本时，不写 `safety_reviews` 或业务表；改为在 `audit_logs` 写入安全事件 `safety.blocked`（metadata 仅含 route、rule_ids、engine_version 等摘要，不含 prompt/token/key/儿童信息），满足后续管理端“最近安全阻断”的可观测需求。
+- 已保存版本均已通过或带 warning 通过审核（`passed`）；待教师确认 warning。
+
+### C-03 确认时审核语义
+
+- `approve` 不重新运行规则引擎；按 §14.4 校验当前最新版本绑定的最新（P0 唯一）`safety_review` 为 `passed`，并处理 warnings 的显式确认（`warnings_acknowledged=true`）。
+- 只有 PATCH 生成新版本时才重新执行 Schema/来源/安全审核并生成新 `safety_review`（`warnings_acknowledged=false`）。`approved` 不可变；需要修改必须新建活动/新版本（P0 新建）。
+- PRD M3“提交教师确认前重新执行”解释为：确认必须校验最新版本已执行并绑定的审核结果，不得使用旧版本或客户端伪造审核。若未来要做规则热更新重审，另立变更。
+
+### A-01 PATCH 可编辑字段与语义
+
+- PATCH 仅允许本人班级的 `draft` 活动；请求体严格 schema（额外字段拒绝）。
+- 允许字段：`title`、`domain`、`duration_minutes`、`materials`、`steps`、`safety_notes`、`observation_indicators`、`home_extension`。
+- `requires_adult` 只能为 `true`（传 `false` 校验失败）；`sources` 不允许客户端提交（由服务端按检索结果重建）；`theme`、`class_id`、`age_band`、`status`、`current_version_id`、`org_id`、`teacher_id` 等不可修改（出现即 400 `INVALID_INPUT`）。
+- 合并更新后服务端重新执行主题-年龄矩阵校验、按 `class.age_band + activity.theme + 合并后 materials` 重新检索、Schema 校验、来源校验与安全审核；通过则创建 `version_no+1` 与新 `safety_review`（`warnings_acknowledged=false`）；阻断返回 422 `SAFETY_BLOCKED` 且不产生新版本。
+
+### M-02 API 请求/响应契约（摘要）
+
+- 统一前缀 `/api`；认证 `Authorization: Bearer <JWT>`；所有响应带 `X-Request-Id` 响应头；错误体 `{ "error": { "code", "message", "details"? }, "request_id" }`。
+- 错误码→HTTP 状态：`AUTH_REQUIRED` 401；`FORBIDDEN` 403；`CLASS_NOT_FOUND`/`ACTIVITY_NOT_FOUND`/`TASK_NOT_FOUND` 404；`INVALID_INPUT`/`THEME_AGE_NOT_SUPPORTED` 400；`SCHEMA_VALIDATION_FAILED`/`SAFETY_BLOCKED` 422；`ACTIVITY_IMMUTABLE`/`ACTIVITY_NOT_APPROVED`/`WARNINGS_NOT_ACKNOWLEDGED` 409；`RATE_LIMITED` 429；`LLM_TIMEOUT` 504；`LLM_UNAVAILABLE` 503。
+- `POST /api/auth/login`：`{username,password}` → `{access_token, token_type, user:{id,username,display_name,role,org_id}}`；失败统一 401 `AUTH_REQUIRED`（不区分账号是否存在）；连续第 6 次错误 429 `RATE_LIMITED`（5 次失败后锁定，窗口 15 分钟，成功登录清空计数）。
+- `GET /api/auth/me` → user 对象；`GET /api/classes` → `{classes:[{id,org_id,name,age_band,teacher_id,created_at}]}`。
+- `POST /api/activities/generate` body：`class_id`、`theme`、`materials` 必填；`materials` 1–8 项且每项 ≤40 字；`duration_minutes` 可选（5–30，作为目标时长，provider 在年龄段允许区间内取最接近值）；`notes` 可选 ≤500 字。响应：`{candidates:[...], meta:{provider,model,prompt_version,latency_ms,repair_count,mock}}`。
+- `POST /api/activities` body：`{class_id, theme, candidate:{...完整活动内容字段；safety_review 可选并忽略}}` → 201 活动详情。
+- `PATCH /api/activities/:id` body：仅 A-01 允许字段的部分更新 → 200 活动详情。
+- `GET /api/activities?class_id&status&theme&page=1&page_size=20` → `{items:[summary],page,page_size,total}`；`page_size` 1–100。
+- `GET /api/activities/:id` → 活动详情：`id,org_id,class_id,teacher_id,title,age_band,theme,status,current_version_id,created_at,updated_at,approved_by,approved_at,archived_by,archived_at,current_version{id,activity_id,version_no,content,generation_meta,created_by,created_at},latest_safety_review{id,activity_version_id,status,warnings,blocked_rules,engine_version,warnings_acknowledged,created_by,created_at},parent_task_count`。
+- `POST /api/activities/:id/approve` body `{warnings_acknowledged?: bool}` → 200 活动详情；`POST /api/activities/:id/archive` → 200 活动详情。
+- `GET /api/health` → `{status,database,provider:{mode,configured},content:{version,templates,guidelines},safety_rules:{engine_version}}`；DB 不可读时返回 503 且 `status=unhealthy`。
+- 状态迁移：`draft --approve--> approved --archive--> archived`；`draft --archive--> archived`；对 `approved` 做 PATCH/approve 或对 `archived` 做 PATCH/approve/archive 返回 409 `ACTIVITY_IMMUTABLE`（状态冲突统一语义）。
+
+### M-04 审批人/归档字段
+
+- 保持 P0 9 张表不变；在 `activities` 增加审计列：`approved_by TEXT NULL`、`approved_at TEXT NULL`、`archived_by TEXT NULL`、`archived_at TEXT NULL`（逻辑引用 `users.id`）。
+- `approve` 写入 `approved_by`/`approved_at`；`archive` 写入 `archived_by`/`archived_at`；同时写 `audit_logs`。`GET /activities/:id` 返回这些字段。
+
+### C-04 登录标识
+
+- P0 只支持 `username` + 密码登录（与 `users.username UNIQUE`、§6.1 `{username,password}` 一致）；不实现邮箱字段或邮箱登录。PRD §M1“邮箱/用户名”按 `username` 解释（后续文档修订另议）。
+
+### 其他实现约定（与 gap 清单对应）
+
+- **内容来源 ID**：模板 `id` 为 snake_case（如 `sink_float_34`），其来源 ID 为 `template:<id>`；指南 frontmatter `id` 为 `guide` 短名（如 `3-6-science-inquiry`），其来源 ID 为 `guide:<id>`。模板 `source_ids` 必须包含自身 `template:<id>` 并可解析到现有指南。
+- **安全规则 ID**：Hard Block 用 `SR-01`~`SR-12`，Warning 用 `SR-W01`~`SR-W06`；年龄门用 `AGE-01`（步骤数）、`AGE-02`（时长）、`AGE-03`（年龄段认知/记录要求）、`AGE-04`（任意年龄精确称量/复杂变量/抽象符号）；内容红线用 `CR-01`~`CR-06`（诊断/排名/小学化/广告/夸大/依赖）。
+- **规则文本匹配**：关键词命中使用“同一字段、关键词前 8 字符内若出现否定词（不/勿/禁止/避免/远离/严禁/不得/无/没有）则不视为命中”，避免把安全提示中的“不用玻璃杯/不品尝/不用激光”等误判为危险内容。
+- **数据表**：9 张表按 PRD §5.2 字段 + `activities` 上述 4 个审计列；SQLite 开启外键约束与 WAL。
+
+## 13. 实施决策记录（2026-12-29）
+
+- **Python 3.13.17 依赖探针通过**：FastAPI 0.170.2、Pydantic 2.14.4、SQLAlchemy 2.1.10、LangGraph 1.3.6、PyJWT 2.15.1、bcrypt 5.1.0、PyYAML 6.0.5、pytest 9.2.0、httpx 0.29.0；全量锁定版本见 `backend/requirements.txt`（pip freeze，55 行）。无需回退 Python 3.11。
+- 运行时实现：SQLite WAL + 外键 PRAGMA；9 张表 + `activities` 4 个审计列；mock provider 离线运行，不访问网络。
+- 真实 DeepSeek provider 在本变更中为占位实现：`LLM_PROVIDER=deepseek` 且配置齐全可启动，但调用返回 `LLM_UNAVAILABLE`；真实调用与探针归后续 `add-deepseek-provider`。
+- 实际 API/错误码/状态迁移按第 12 节实现；`GET /api/health` 在数据库不可读时返回 503 + `status=unhealthy`。
+- 测试结果：`backend` 快跑套件 **102 passed**；验收 ID → 测试映射及未覆盖项见 `backend/tests/ACCEPTANCE_MAP.md`。
+- 本变更不实现管理端只读 API/页面、家长任务/反馈/班级汇总、真实 DeepSeek 调用、前端与 Docker；这些验收项归属后续变更。
+

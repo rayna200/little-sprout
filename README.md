@@ -2,7 +2,23 @@
 
 面向 3–6 岁幼儿园教师的科学探究活动与家园共育助手。
 
-当前阶段：产品定义与安全规则评审稿，尚未开始业务代码。
+当前阶段：P0 后端基础底座（`add-p0-foundation`，FastAPI + SQLite + mock provider）已实现并通过快跑验收测试；前端、家长任务/反馈、真实 DeepSeek 与 Docker 尚未实现。
+
+## 本地运行（P0 后端，mock 模式）
+
+```bash
+cd F:\little-sprout\backend
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+copy .env.example .env   # 编辑 .env：把 JWT_SECRET 改为非默认值；LLM_PROVIDER=mock
+python -m app.seed
+uvicorn app.main:app --reload --port 8000
+```
+
+- 详细步骤、演示账号（`teacher_demo` / `admin_demo`）与接口说明见 [backend/README.md](backend/README.md)。
+- 测试：`cd backend && .venv\Scripts\python -m pytest -q`（当前 102 passed）；验收映射见 [backend/tests/ACCEPTANCE_MAP.md](backend/tests/ACCEPTANCE_MAP.md)。
+- 本阶段不调用真实 DeepSeek；`content/` 模板与规则为演示草稿，**待教研复核**。
 
 ## 文档
 
