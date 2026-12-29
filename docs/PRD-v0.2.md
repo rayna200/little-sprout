@@ -476,7 +476,7 @@ users 1─N audit_logs（actor_id）
 | POST | `/activities/:id/parent-tasks` | 教师 | 仅 `approved`；创建 7 天 token；返回 `{task_id,url,expires_at}`（明文 token 只返回一次） |
 | GET | `/activities/:id/parent-tasks` | 教师 | 该活动任务状态列表（无幼儿信息） |
 | DELETE | `/parent-tasks/:id` | 教师 | 撤销任务（写 `revoked_at`） |
-| GET | `/parent/tasks/:token` | 持 token | 家长查看本任务快照；限流；过期/撤销返回 410 |
+| GET | `/parent/tasks/:token` | 持 token | 家长查看本任务快照；限流；无效/过期/撤销统一 404 `TASK_NOT_FOUND` |
 | POST | `/parent/tasks/:token/feedback` | 持 token | `{status, feedback_text?}`；upsert 反馈；限流 |
 
 ### 6.4 管理端与汇总
