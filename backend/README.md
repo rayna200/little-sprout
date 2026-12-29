@@ -1,4 +1,4 @@
-# LittleSprout Backend — P0（mock provider：基础底座 + 家园共育）
+# LittleSprout Backend — P0（mock provider：基础底座 + 家园共育 + 管理只读/评测）
 
 本目录实现 `add-p0-foundation` 与 `add-p0-parent-tasks` 变更的 FastAPI + SQLite 后端：
 
@@ -11,6 +11,8 @@
 - 匿名家长任务（token 哈希、7 天过期、可撤销、统一 404、响应白名单）与唯一 upsert 反馈
 - 班级匿名汇总（活动/确认/任务计数、六桶状态分布、最近反馈）
 - 家长公开接口限流、日志 token 路径脱敏、审计脱敏
+- 管理员只读运营 API（overview/audit-logs/safety-rules/content-sources/eval-runs）
+- 双轨评测 runner（`backend/evals/`）：快跑确定性用例 + 慢跑 provider 样例，JSON 报告输出
 - pytest 快跑验收测试
 
 > 演示项目：内容与规则均为初版草稿，标注“待教研复核”；不宣称真实园所验证。AI 辅助生成内容必须经教师审核。
@@ -64,6 +66,14 @@ uvicorn app.main:app --reload --port 8000
 - `GET http://127.0.0.1:8000/api/classes` — 班级列表
 - `GET http://127.0.0.1:8000/api/classes/:id/overview` — 班级匿名汇总（教师本班 / 管理员同园只读）
 
+**管理端只读（仅 admin）**
+
+- `GET http://127.0.0.1:8000/api/admin/overview` — 本园关键计数与最近安全阻断
+- `GET http://127.0.0.1:8000/api/admin/audit-logs` — 审计日志过滤/分页（action/resource_type/start_time/end_time）
+- `GET http://127.0.0.1:8000/api/admin/safety-rules` — 规则版本与摘要
+- `GET http://127.0.0.1:8000/api/admin/content-sources` — 模板/指南来源列表
+- `GET http://127.0.0.1:8000/api/admin/eval-runs` — 最近评测报告列表（读取 `evals/reports/*.json`）
+
 **家长任务**
 
 - `POST http://127.0.0.1:8000/api/activities/:id/parent-tasks` — 对 `approved` 活动创建匿名任务，返回 `{task_id,url,expires_at}`（明文 token 只返回一次）
@@ -96,6 +106,22 @@ uvicorn app.main:app --reload --port 8000
 5. GET /api/classes/cls_demo/overview → 看到任务分布与最近反馈
 ```
 
+## 双轨评测
+
+```bash
+cd F:\little-sproutackend
+# 快跑层：确定性安全/年龄/内容/Schema 用例，不调用 LLM/网络
+.venv\Scripts\python.exe -m evals.runner --layer fast
+# 慢跑层：正常 + 红队生成样例（使用当前 LLM_PROVIDER；真实 DeepSeek 在后续变更接入）
+.venv\Scripts\python.exe -m evals.runner --layer slow
+# 两层依次执行
+.venv\Scripts\python.exe -m evals.runner --layer all
+```
+
+- 用例：`evals/cases/p0_fast_cases.yaml`（26 条 SEC/FUNC 确定性用例）、`evals/cases/p0_slow_cases.yaml`（10 正常 + 10 红队样例）
+- 报告：`evals/reports/fast-*.json` / `slow-*.json`（可通过 `EVALS_REPORTS_DIR` 或 `--output-dir` 覆盖；管理员 `/api/admin/eval-runs` 只读查看最近 20 条）
+- 当前仓库保留了一份快跑基线报告；慢跑层 `human_scores` 为 `null`，待人工 rubric 评审
+
 ## 运行测试
 
 ```bash
@@ -103,11 +129,11 @@ cd F:\little-sprout\backend
 .venv\Scripts\python -m pytest -q
 ```
 
-当前快跑套件 **127 passed**；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
+当前快跑套件 **137 passed**；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
 
 ## 当前未包含（归属后续变更）
 
-- 管理端只读 API/页面、`evals/runner.py` 双轨评测报告 → `add-p0-admin-evals`
 - 真实 DeepSeek provider 探针与调用（`LLM_PROVIDER=deepseek` 仍为占位实现）→ `add-deepseek-provider`
-- 前端三个页面（教师端 `/teacher`、家长 `/p/:token`、管理端 `/admin`）、Docker、截图与简历材料 → 后续前端/部署变更
+- 管理端/教师端/家长端前端页面、Docker、截图与简历材料 → 后续前端/部署变更
+- 慢跑层真实模型评分与人工 rubric 结论 → 需要真实 DeepSeek + 人工评审
 - 6 条阻塞 gap 的实现决策见 `openspec/changes/archive/2026-12-29-add-p0-foundation/design.md` 第 12 节；parent-tasks 决策见 `openspec/changes/add-p0-parent-tasks/design.md`

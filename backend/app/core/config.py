@@ -36,6 +36,7 @@ class Settings(BaseModel):
     login_rate_limit_window_seconds: int = 900
     parent_rate_limit_requests: int = 60
     parent_rate_limit_window_seconds: int = 60
+    evals_reports_dir: str = str(_repo_root() / "backend" / "evals" / "reports")
 
     @classmethod
     def from_env(cls, **overrides: Any) -> "Settings":
@@ -80,6 +81,8 @@ class Settings(BaseModel):
             "login_rate_limit_window_seconds": _int("LOGIN_RATE_LIMIT_WINDOW_SECONDS", 900),
             "parent_rate_limit_requests": _int("PARENT_RATE_LIMIT_REQUESTS", 60),
             "parent_rate_limit_window_seconds": _int("PARENT_RATE_LIMIT_WINDOW_SECONDS", 60),
+            "evals_reports_dir": os.environ.get("EVALS_REPORTS_DIR")
+            or str(_repo_root() / "backend" / "evals" / "reports"),
         }
         data.update(overrides)
         try:
@@ -124,6 +127,8 @@ class Settings(BaseModel):
             raise ConfigError("PARENT_RATE_LIMIT_REQUESTS 必须大于 0")
         if self.parent_rate_limit_window_seconds <= 0:
             raise ConfigError("PARENT_RATE_LIMIT_WINDOW_SECONDS 必须大于 0")
+        if not self.evals_reports_dir or not str(self.evals_reports_dir).strip():
+            raise ConfigError("EVALS_REPORTS_DIR 不能为空")
 
 
 def load_settings(**overrides: Any) -> Settings:

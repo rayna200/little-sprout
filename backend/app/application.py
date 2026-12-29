@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.agent.graph import build_generation_graph
 from app.agent.provider import LLMProvider, create_provider
-from app.api import activities, auth, classes, health, parent, parent_tasks
+from app.api import activities, admin, auth, classes, health, parent, parent_tasks
 from app.core.config import Settings, load_settings
 from app.core.database import init_db, make_engine, make_session_factory
 from app.core.errors import AppError
@@ -242,4 +242,5 @@ def create_app(
     app.include_router(activities.router, prefix="/api")
     app.include_router(parent_tasks.router, prefix="/api")
     app.include_router(parent.router, prefix="/api")
+    app.include_router(admin.router, prefix="/api")
     return app

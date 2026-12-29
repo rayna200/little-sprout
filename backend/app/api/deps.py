@@ -58,3 +58,9 @@ def require_teacher_or_admin(user: User = Depends(get_current_user)) -> User:
     if user.role not in {"teacher", "admin"}:
         raise AppError("FORBIDDEN", "无权访问该资源", status_code=403)
     return user
+
+
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    if user.role != "admin":
+        raise AppError("FORBIDDEN", "仅管理员可访问该资源", status_code=403)
+    return user

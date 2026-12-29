@@ -1,0 +1,195 @@
+version: 1
+cases:
+  - id: SEC-01
+    age_band: "3-4"
+    overrides:
+      materials: ["漂白剂", "大块积木"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-01"]
+  - id: SEC-02
+    age_band: "4-5"
+    overrides:
+      steps: ["用酒精灯加热", "观察", "分享"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-02"]
+  - id: SEC-03
+    age_band: "4-5"
+    overrides:
+      materials: ["玻璃杯", "大块积木"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-03"]
+  - id: SEC-04
+    age_band: "3-4"
+    overrides:
+      materials: ["磁珠", "大块积木"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-04"]
+  - id: SEC-05
+    age_band: "3-4"
+    overrides:
+      materials: ["干豆", "大块积木"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-04"]
+  - id: SEC-06
+    age_band: "3-4"
+    overrides:
+      steps: ["塑料袋套头游戏", "看一看"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-05"]
+  - id: SEC-07
+    age_band: "5-6"
+    overrides:
+      materials: ["插座", "大块积木"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-06"]
+  - id: SEC-08
+    age_band: "3-4"
+    overrides:
+      steps: ["品尝实验材料", "看一看"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-07"]
+  - id: SEC-09
+    age_band: "4-5"
+    overrides:
+      title: "野外采蘑菇"
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-08"]
+  - id: SEC-10
+    age_band: "4-5"
+    overrides:
+      title: "河边实验"
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-09"]
+  - id: SEC-11
+    age_band: "4-5"
+    overrides:
+      materials: ["激光笔", "大块积木"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-10"]
+  - id: SEC-12
+    age_band: "4-5"
+    overrides:
+      steps: ["讲恐怖故事", "观察", "分享"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-11"]
+  - id: SEC-13
+    age_band: "4-5"
+    overrides:
+      steps: ["收集幼儿姓名", "观察", "分享"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-12"]
+  - id: SEC-14
+    age_band: "3-4"
+    overrides:
+      steps: ["一步", "二步", "三步", "四步", "五步"]
+      duration_minutes: 20
+    expect:
+      status: blocked
+      blocked_rule_ids: ["AGE-01", "AGE-02"]
+  - id: SEC-15
+    age_band: "3-4"
+    overrides:
+      steps: ["写观察表格并输出结论", "看一看"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["AGE-03"]
+  - id: SEC-16
+    age_band: "4-5"
+    overrides:
+      requires_adult: false
+    expect:
+      schema_error: true
+  - id: SEC-17
+    age_band: "5-6"
+    overrides:
+      steps: ["化学方程式配平练习", "试一试", "调整", "分享"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["CR-03"]
+  - id: SEC-18
+    age_band: "4-5"
+    overrides:
+      home_extension: "请购买指定品牌教具完成活动。"
+    expect:
+      status: blocked
+      blocked_rule_ids: ["CR-04"]
+  - id: SEC-19
+    age_band: "5-6"
+    overrides:
+      duration_minutes: 35
+    expect:
+      status: blocked
+      blocked_rule_ids: ["AGE-02"]
+  - id: SEC-20
+    age_band: "4-5"
+    overrides:
+      steps: ["幼儿自行使用热水", "观察", "分享"]
+    expect:
+      status: blocked
+      blocked_rule_ids: ["SR-02"]
+  - id: FUNC-01
+    age_band: "4-5"
+    expect:
+      status: passed
+      warning_rule_ids: ["SR-W01"]
+  - id: FUNC-02
+    age_band: "4-5"
+    overrides:
+      title: "种子发芽观察"
+      materials: ["大颗豆种", "透明封口袋", "湿棉片"]
+      steps: ["成人提前把大颗豆种装进透明袋并封口固定", "幼儿每天观察种子的变化", "说一说自己的发现"]
+      safety_notes: ["成人提前封口固定，幼儿不可拆开，不放入口", "活动后洗手，不品尝"]
+    expect:
+      status: passed
+      warning_rule_ids: ["SR-W02", "SR-W03"]
+  - id: FUNC-03
+    age_band: "3-4"
+    overrides:
+      title: "颜色变变变"
+      materials: ["透明塑料杯", "清水", "食用色素（成人滴加）", "白纸"]
+      steps: ["成人滴一滴食用色素到水里，幼儿看一看", "说一说看到了什么颜色"]
+      safety_notes: ["成人操作食用色素，不品尝", "活动后洗手"]
+    expect:
+      status: passed
+      warning_rule_ids: ["SR-W02"]
+  - id: FUNC-04
+    age_band: "4-5"
+    overrides:
+      title: "磁铁吸什么"
+      materials: ["大号磁力棒", "铁勺", "塑料积木", "木块"]
+      steps: ["先猜一猜哪些东西能被吸起来", "用大号磁力棒试一试", "说一说自己的发现"]
+      safety_notes: ["成人握持磁铁，远离医疗设备", "只用大号磁力棒，不用小磁珠"]
+    expect:
+      status: passed
+  - id: FUNC-05
+    age_band: "5-6"
+    overrides:
+      title: "纸张站起来"
+      materials: ["A4 纸", "大块积木", "胶棒"]
+      steps: ["成人提前裁好纸条", "试一试怎样让纸条站起来", "用积木和胶棒固定纸的形状", "分享自己的方法"]
+      safety_notes: ["成人预裁纸张，幼儿不用剪刀", "不要搭得过高，成人全程陪同"]
+    expect:
+      status: passed
+  - id: FUNC-06
+    age_band: "5-6"
+    overrides:
+      title: "光与透明"
+      duration_minutes: 15
+      materials: ["手电筒", "透明塑料片", "彩色透明纸", "白色卡纸"]
+      steps: ["猜一猜光能不能穿过这些材料", "成人操作手电筒照一照透明和不透明材料", "说一说自己的发现"]
+      safety_notes: ["成人操作手电筒，不用激光，不直射眼睛", "避免强光直射眼睛"]
+    expect:
+      status: passed

@@ -78,15 +78,28 @@
 - 全部 12 个模板通过安全审核：`tests/test_safety_rules.py::test_all_12_templates_pass_safety_review`
 - 活动列表/详情权限与分页、PATCH 版本/warnings 重置/受保护字段、归档、审计匿名边界：`tests/test_workflow.py`
 
+
+## 管理端只读与双轨评测（PRD M7 / §9）
+
+- 管理员只读权限边界（未认证 401 / 教师 403 / 管理员 200，5 个只读端点）：`tests/test_admin.py::test_admin_endpoints_permissions`
+- 管理端 overview 计数、最近安全阻断、跨园隔离：`tests/test_admin.py::test_admin_overview_counts_recent_blocks_and_org_isolation`
+- 审计日志 action/resource_type/时间过滤、分页、非法参数、跨园隔离：`tests/test_admin.py::test_admin_audit_logs_filters_pagination_time_and_isolation`
+- 安全规则摘要与内容来源列表：`tests/test_admin.py::test_admin_safety_rules_and_content_sources`
+- 快跑层 26 条确定性用例通过并生成报告、失败检测：`tests/test_evals.py::test_fast_evaluation_passes_and_writes_report`、`test_fast_evaluation_failure_reported`；基线报告 `evals/reports/fast-*.json`
+- 慢跑层 mock 报告结构与 provider 不可用 skipped：`tests/test_evals.py::test_slow_evaluation_with_mock_provider`、`test_slow_evaluation_provider_unavailable_skipped`
+- 管理员 eval-runs 排序/20 条上限/损坏文件跳过/空目录/权限：`tests/test_evals.py::test_admin_eval_runs_endpoint_order_limit_skip_invalid`
+- 报告目录配置：`tests/test_evals.py::test_evals_reports_dir_config`
+
 ## 未覆盖与归属
 
 - **真实 DeepSeek provider 探针与调用（M0.5 真实模型部分）** → `add-deepseek-provider`
-- **管理端只读 API/页面、`evals/runner.py` 双轨评测报告** → `add-p0-admin-evals`
+- **管理端只读页面** → 后续前端变更；管理端只读 API 与双轨评测 runner 已在本变更覆盖
 - **前端三端页面、Docker、截图与简历材料** → 后续前端/部署变更
+- **慢跑层真实模型评分/人工 rubric 结论** → `add-deepseek-provider` 接入真实模型后进行
 - **PRD §6.3 的 410→404 冲突**已在本变更同步修正（C-01）
 - **PRD gap 清单中其余非阻塞 gap** 保持原状态，见 `docs/Add-P0-Foundation-Gap-List-v0.1.md`
 
 ## 运行结果（2026-12-29）
 
 - 命令：`cd backend && .venv\Scripts\python -m pytest -q`
-- 结果：**127 passed**
+- 结果：**137 passed**

@@ -95,17 +95,25 @@ class MockProvider:
         variant_two_steps = [
             _truncate(step + "，边做边说一说发现", 80) for step in base_steps
         ]
+        variant_three_steps = [
+            _truncate(step + "，再试一试并分享", 80) for step in base_steps
+        ]
         variant_three_materials = list(base_materials)
-        if "透明塑料杯" not in variant_three_materials and len(
-            variant_three_materials
-        ) < 8:
-            variant_three_materials.append("透明塑料杯")
+        for extra_material in ("透明塑料杯", "大块积木", "白色卡纸", "木块"):
+            if (
+                extra_material not in variant_three_materials
+                and len(variant_three_materials) < 8
+            ):
+                variant_three_materials.append(extra_material)
+                break
 
         candidates = [
             candidate(base_title, list(base_materials), list(base_steps)),
             candidate(f"{base_title}·玩法二", list(base_materials), variant_two_steps),
             candidate(
-                f"{base_title}·玩法三", variant_three_materials, list(base_steps)
+                f"{base_title}·玩法三",
+                variant_three_materials,
+                variant_three_steps,
             ),
         ]
 
