@@ -27,7 +27,7 @@
 - 家长匿名链路：32 字节随机 token（DB 只存 SHA-256）、7 天过期、可撤销、无效/过期/撤销统一 404、家长响应白名单、反馈唯一 upsert、班级匿名汇总（六桶状态分布 + 最近反馈）。
 - 管理只读与评测：`/api/admin/overview|audit-logs|safety-rules|content-sources|eval-runs`；`backend/evals/` 双轨评测 runner（26 条确定性快跑用例 + 10 正常/10 红队慢跑用例，JSON 报告）+ 快跑基线报告。
 - 前端：React 18 + Vite + TypeScript + Ant Design 5 + React Router 6 三端 SPA（`/login`、`/teacher/*`、`/p/:token`、`/admin`），FastAPI 同源静态托管 + SPA fallback。
-- OpenSpec：13 个主规格 / 75 条 Requirement（`openspec list --specs`），5 个已完成变更归档于 `openspec/changes/archive/`。
+- OpenSpec：15 个主规格 / 80 条 Requirement（`openspec list --specs`），6 个已完成变更归档于 `openspec/changes/archive/`。
 
 ## 3. 已验证事实（截至 2026-12-29）
 
@@ -35,7 +35,7 @@
 - 快跑评测：`.venv\Scripts\python -m evals.runner --layer fast` → **26/26 passed**，基线报告 `backend/evals/reports/fast-*.json`（status=passed、engine_version=safety-rules-v0.1）。
 - 前端构建：`cd frontend && npm run build`（`tsc --noEmit && vite build`）成功；最近构建产物：`dist/index.html` 0.42 kB、CSS 3.79 kB、JS 1,061.11 kB（gzip 329.12 kB）。
 - 本地演示冒烟：uvicorn（mock provider）+ FastAPI 静态托管构建产物；`python -m scripts.demo_flow --base-url http://127.0.0.1:8000` 完成 13 个步骤（health → teacher login → classes → generate 3 passed → save → approve → create parent task → parent view → feedback → parent view after feedback → class overview → admin overview → admin eval-runs），输出无密码/JWT/家长 token；SPA 路由 `/`、`/login`、`/teacher/activities`、`/p/<token>`、`/admin` 与 `/assets/*.js` 均返回 200，未知 `/api/*` 返回统一 JSON 404。
-- OpenSpec：`openspec validate --specs` 通过（13 个 spec）；`openspec validate <change> --strict` 各变更通过后归档。
+- OpenSpec：`openspec validate --specs` 通过（15 个 spec）；`openspec validate <change> --strict` 各变更通过后归档。
 
 ## 4. 演示 Runbook
 
@@ -134,7 +134,7 @@ cd F:\little-sprout\backend
 2. **设计并落地确定性安全审核引擎**：以规则版本化配置实现 12 条 Hard Block、三年龄段 Age Gate、6 类 Warning、内容红线与来源校验，强制“LLM 只生成候选 + 教师显式确认 + approved 不可变”，覆盖 SEC-01~20、ACL-01~12、FUNC-01~10 等验收用例（后端 pytest 154 passed）。
 3. **实现受控 LLM 生成编排与 provider 抽象**：LangGraph 固定小流程（normalize → retrieve → generate → validate → safety_review → response），mock/DeepSeek OpenAI-compatible 双 provider，支持结构化 JSON、一次修复重试、超时/不可用错误映射与密钥脱敏；附带可配置探针脚本与 mock HTTP 测试。
 4. **落地匿名家长链路与可审计状态机**：32 字节随机 token 仅存 SHA-256、7 天过期/可撤销/统一 404、响应白名单、反馈唯一 upsert 与班级六桶匿名汇总；全链路审计脱敏与日志 token 路径遮蔽。
-5. **建立双轨评测与 OpenSpec 规格体系**：13 个能力规格 / 75 条 Requirement 全部归档；快跑层 26 条确定性评测用例 + 慢跑层 10 正常/10 红队样例与 JSON 报告，管理员只读查看评测结果。
+5. **建立双轨评测与 OpenSpec 规格体系**：15 个能力规格 / 80 条 Requirement 全部归档；快跑层 26 条确定性评测用例 + 慢跑层 10 正常/10 红队样例与 JSON 报告，管理员只读查看评测结果。
 
 > 注意：发布前删除或替换任何与真实 DeepSeek/Docker/人工评审相关的表述；不得写“已在幼儿园试点/已提升儿童发展/生产级 SaaS”。
 
