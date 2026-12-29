@@ -2,7 +2,7 @@
 
 面向 3–6 岁幼儿园教师的科学探究活动与家园共育助手。
 
-当前阶段：P0 后端基础底座（`add-p0-foundation`）与匿名家长任务/反馈/班级汇总（`add-p0-parent-tasks`）已实现并通过快跑验收测试；管理端只读 API/evals、前端三端、真实 DeepSeek 与 Docker 尚未实现。
+当前阶段：P0 后端基础底座、匿名家长任务/反馈/班级汇总、管理员只读 API 与双轨评测 runner 已实现并通过快跑验收测试；前端三端、真实 DeepSeek 与 Docker 尚未实现。
 
 ## 本地运行（P0 后端，mock 模式）
 
@@ -17,7 +17,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 - 详细步骤、演示账号（`teacher_demo` / `admin_demo`）与接口说明见 [backend/README.md](backend/README.md)。
-- 测试：`cd backend && .venv\Scripts\python -m pytest -q`（当前 127 passed）；验收映射见 [backend/tests/ACCEPTANCE_MAP.md](backend/tests/ACCEPTANCE_MAP.md)。
+- 测试：`cd backend && .venv\Scripts\python -m pytest -q`（当前 137 passed）；验收映射见 [backend/tests/ACCEPTANCE_MAP.md](backend/tests/ACCEPTANCE_MAP.md)。
 - 本阶段不调用真实 DeepSeek；`content/` 模板与规则为演示草稿，**待教研复核**。
 
 ## 文档
