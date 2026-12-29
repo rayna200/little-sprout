@@ -99,9 +99,22 @@
 - 前端 HTTP 冒烟：uvicorn + 构建产物验证 `/`、`/login`、`/teacher/activities`、`/p/demo-token`、`/admin` 返回 index 且 `/assets/*.js` 正常加载
 - 前端安全：源码无 `dangerouslySetInnerHTML` / `innerHTML`；JWT 仅 localStorage；不持久化家长 token
 
+
+## 真实 DeepSeek Provider（PRD §7.3 / §6.5）
+
+- OpenAI-compatible 请求构造（URL/Authorization/model/messages/JSON 用户数据/repair_errors/response_format/max_tokens）：`tests/test_deepseek_provider.py::test_request_construction_headers_messages_repair_and_response`、`test_json_mode_false_and_custom_max_tokens`
+- 响应解析与 ```json 围栏清理：`test_request_construction_headers_messages_repair_and_response`、`test_strip_json_code_fence`
+- 超时/HTTP 错误/非法响应体/缺 content 错误映射与不泄露密钥/响应体：`test_provider_timeout_and_error_mapping`、`test_api_deepseek_timeout_and_unavailable_mapping`
+- 配置（LLM_MAX_OUTPUT_TOKENS/LLM_JSON_MODE、deepseek 必填项）：`test_deepseek_config_fields_and_validation`、`tests/test_config_platform.py`
+- API 集成生成成功且响应/日志不含 dummy key 与完整 prompt：`test_api_integration_deepseek_success_no_secret_leak`
+- 修复重试透传 repair_errors：`test_api_repair_retry_with_deepseek_provider`
+- 探针摘要/不含 key/prompt、非 deepseek 退出码：`test_probe_summary_and_cli`
+- 慢跑层接入真实 DeepSeekProvider（mock transport）：`test_slow_evaluation_with_deepseek_provider`
+- **未做真实联网探针**：当前环境无真实 DeepSeek API key；填入 `.env` 的 `LLM_API_KEY`/`LLM_MODEL` 后运行 `python -m scripts.deepseek_probe` 核对真实 model id/JSON 能力/延迟/成本
+
 ## 未覆盖与归属
 
-- **真实 DeepSeek provider 探针与调用（M0.5 真实模型部分）** → `add-deepseek-provider`
+- **真实 DeepSeek API 联网探针**：adapter 已完成并用 mock HTTP 测试；需用户填真实 key/model 后运行 `python -m scripts.deepseek_probe` 核对
 - **管理端只读页面** → 后续前端变更；管理端只读 API 与双轨评测 runner 已在本变更覆盖
 - **Docker 单容器、截图与简历材料** → 后续部署/演示变更
 - **浏览器自动化 E2E**（P0 以构建 + 静态托管测试 + HTTP 冒烟验收）→ 后续按需引入
@@ -112,4 +125,4 @@
 ## 运行结果（2026-12-29）
 
 - 命令：`cd backend && .venv\Scripts\python -m pytest -q`
-- 结果：**141 passed**
+- 结果：**152 passed**

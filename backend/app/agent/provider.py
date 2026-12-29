@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+
+import httpx
 
 from app.core.config import Settings
 
@@ -40,6 +43,12 @@ class LLMProvider(Protocol):
 def _truncate(value: str, limit: int) -> str:
     value = value.strip()
     return value if len(value) <= limit else value[:limit]
+
+
+def _strip_json_fence(text: str) -> str:
+    value = text.strip()
+    match = re.match(r"^```(?:json)?\s*(.*?)\s*```$", value, flags=re.S | re.I)
+    return match.group(1).strip() if match else value
 
 
 class MockProvider:
@@ -127,11 +136,17 @@ class MockProvider:
         )
 
 
-class UnavailableProvider:
-    """占位 provider：真实 DeepSeek 接入属于后续变更 add-deepseek-provider。"""
+class DeepSeekProvider:
+    """DeepSeek V4 Pro via OpenAI-compatible /chat/completions (httpx)."""
 
     name = "deepseek"
-    model = "unconfigured"
+
+    def __init__(
+        self, settings: Settings, *, http_client: httpx.Client | None = None
+    ) -> None:
+        self.settings = settings
+        self.model = settings.llm_model
+        self._http_client = http_client
 
     def generate(
         self,
@@ -140,10 +155,92 @@ class UnavailableProvider:
         repair_errors: list[str] | None = None,
         timeout_seconds: int = 45,
     ) -> ProviderResult:
-        raise ProviderUnavailableError("DeepSeek provider 未在本变更中启用")
+        started = time.perf_counter()
+        system_prompt = str(payload.get("system_prompt") or "teacher_assistant")
+        user_payload = {
+            key: value
+            for key, value in payload.items()
+            if key != "system_prompt"
+        }
+        if repair_errors is not None:
+            user_payload["repair_errors"] = list(repair_errors)
+        body: dict[str, Any] = {
+            "model": self.settings.llm_model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {
+                    "role": "user",
+                    "content": json.dumps(user_payload, ensure_ascii=False),
+                },
+            ],
+            "temperature": 0.2,
+            "max_tokens": self.settings.llm_max_output_tokens,
+            "stream": False,
+        }
+        if self.settings.llm_json_mode:
+            body["response_format"] = {"type": "json_object"}
+
+        url = self.settings.llm_base_url.rstrip("/") + "/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.settings.llm_api_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        try:
+            if self._http_client is not None:
+                response = self._http_client.post(
+                    url, json=body, headers=headers, timeout=timeout_seconds
+                )
+            else:
+                with httpx.Client(timeout=timeout_seconds) as client:
+                    response = client.post(url, json=body, headers=headers)
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeoutError("DeepSeek 请求超时") from exc
+        except httpx.HTTPError as exc:
+            raise ProviderUnavailableError("DeepSeek 请求失败") from exc
+
+        if response.status_code < 200 or response.status_code >= 300:
+            raise ProviderUnavailableError(
+                f"DeepSeek API 返回 HTTP {response.status_code}"
+            )
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise ProviderUnavailableError("DeepSeek 响应不是合法 JSON") from exc
+        if not isinstance(data, dict):
+            raise ProviderUnavailableError("DeepSeek 响应格式异常")
+
+        content: str | None = None
+        choices = data.get("choices")
+        if isinstance(choices, list) and choices:
+            first = choices[0]
+            if isinstance(first, dict):
+                message = first.get("message")
+                if isinstance(message, dict) and isinstance(
+                    message.get("content"), str
+                ):
+                    content = message["content"]
+        if content is None:
+            raise ProviderUnavailableError(
+                "DeepSeek 响应缺少 choices[0].message.content"
+            )
+        model = data.get("model")
+        if not isinstance(model, str) or not model.strip():
+            model = self.settings.llm_model
+        usage = data.get("usage")
+        if not isinstance(usage, dict):
+            usage = {}
+        elapsed_ms = max(0, int((time.perf_counter() - started) * 1000))
+        return ProviderResult(
+            text=_strip_json_fence(content),
+            provider=self.name,
+            model=model,
+            latency_ms=elapsed_ms,
+            usage=usage,
+        )
 
 
 def create_provider(settings: Settings) -> LLMProvider:
     if settings.llm_provider == "mock":
         return MockProvider()
-    return UnavailableProvider()
+    return DeepSeekProvider(settings)

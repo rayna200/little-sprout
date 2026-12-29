@@ -28,6 +28,8 @@ class Settings(BaseModel):
     llm_api_key: str = ""
     llm_model: str = ""
     llm_timeout_seconds: int = 45
+    llm_max_output_tokens: int = 2048
+    llm_json_mode: bool = True
     parent_task_ttl_days: int = 7
     generation_rate_limit_seconds: int = 30
     content_dir: str = str(_repo_root() / "content")
@@ -63,6 +65,17 @@ class Settings(BaseModel):
             except ValueError as exc:
                 raise ConfigError(f"{name} 必须是整数") from exc
 
+        def _bool(name: str, default: bool) -> bool:
+            value = os.environ.get(name)
+            if value is None or value.strip() == "":
+                return default
+            lowered = value.strip().lower()
+            if lowered in {"1", "true", "yes", "on"}:
+                return True
+            if lowered in {"0", "false", "no", "off"}:
+                return False
+            raise ConfigError(f"{name} 必须是布尔值（true/false）")
+
         provider = _str("LLM_PROVIDER", "mock").strip() or "mock"
         data: dict[str, Any] = {
             "app_env": _str("APP_ENV", "development"),
@@ -74,6 +87,8 @@ class Settings(BaseModel):
             "llm_api_key": _str("LLM_API_KEY", ""),
             "llm_model": _str("LLM_MODEL", ""),
             "llm_timeout_seconds": _int("LLM_TIMEOUT_SECONDS", 45),
+            "llm_max_output_tokens": _int("LLM_MAX_OUTPUT_TOKENS", 2048),
+            "llm_json_mode": _bool("LLM_JSON_MODE", True),
             "parent_task_ttl_days": _int("PARENT_TASK_TTL_DAYS", 7),
             "generation_rate_limit_seconds": _int("GENERATION_RATE_LIMIT_SECONDS", 30),
             "content_dir": _str("CONTENT_DIR", str(_repo_root() / "content")),
@@ -116,6 +131,8 @@ class Settings(BaseModel):
             raise ConfigError("JWT_EXPIRE_MINUTES 必须大于 0")
         if self.llm_timeout_seconds <= 0:
             raise ConfigError("LLM_TIMEOUT_SECONDS 必须大于 0")
+        if self.llm_max_output_tokens <= 0:
+            raise ConfigError("LLM_MAX_OUTPUT_TOKENS 必须大于 0")
         if self.generation_rate_limit_seconds < 0:
             raise ConfigError("GENERATION_RATE_LIMIT_SECONDS 不能为负数")
         if self.max_request_body_bytes <= 0:

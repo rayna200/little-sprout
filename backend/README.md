@@ -121,6 +121,31 @@ npm run build      # 类型检查 + 构建到 frontend/dist
 - 静态托管配置：`FRONTEND_DIST_DIR`（默认 `frontend/dist`）；无构建产物时 API 仍正常工作
 - 前端不调用任何写管理端接口；不使用 `dangerouslySetInnerHTML`，文本默认转义
 
+## 真实 DeepSeek Provider（OpenAI-compatible）
+
+默认仍为 `LLM_PROVIDER=mock`（离线测试/演示）。要启用真实 DeepSeek V4 Pro：
+
+```env
+LLM_PROVIDER=deepseek
+LLM_BASE_URL=https://api.deepseek.com
+LLM_API_KEY=<在 .env 中填写，不提交>
+LLM_MODEL=<DeepSeek 控制台提供的真实 model id，不写死在代码>
+LLM_TIMEOUT_SECONDS=45
+LLM_MAX_OUTPUT_TOKENS=2048
+LLM_JSON_MODE=true
+```
+
+- 调用 `POST {LLM_BASE_URL}/chat/completions`（httpx 直连，无需额外 SDK）；`LLM_JSON_MODE=true` 时附带 `response_format=json_object`，可通过环境变量关闭
+- 超时映射 `LLM_TIMEOUT`（504），HTTP 错误/非法响应映射 `LLM_UNAVAILABLE`（503）；不自动回退 mock
+- 不记录/回显 API key、完整 prompt 或模型原始响应；输出仍走 Schema/来源/确定性安全审核
+- M0.5 探针（填好 `.env` 后运行，不输出 key/prompt/原始响应）：
+  ```bash
+  .venv\Scripts\python.exe -m scripts.deepseek_probe
+  ```
+  输出 `base_url/model/latency_ms/json_ok/usage` 摘要；配置缺失或非 deepseek 时返回非 0
+- 说明：当前仓库环境无真实 API key，自动化测试使用 `httpx.MockTransport` 验证请求/响应/错误/重试路径；**真实 API model id、JSON 与成本仍需填入 key 后运行探针核对**。
+- 慢跑评测 `python -m evals.runner --layer slow` 会使用当前配置的 provider（deepseek 模式下即真实模型）。
+
 ## 双轨评测
 
 ```bash
@@ -144,11 +169,11 @@ cd F:\little-sprout\backend
 .venv\Scripts\python -m pytest -q
 ```
 
-当前快跑套件 **141 passed**；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
+当前快跑套件 **152 passed**；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
 
 ## 当前未包含（归属后续变更）
 
-- 真实 DeepSeek provider 探针与调用（`LLM_PROVIDER=deepseek` 仍为占位实现）→ `add-deepseek-provider`
+- 真实 DeepSeek API 联网探针需用户提供 key/model 后运行 `python -m scripts.deepseek_probe`（adapter 与 mock HTTP 测试已完成）
 - Docker 单容器、截图与简历材料 → 后续部署/演示变更
 - 慢跑层真实模型评分与人工 rubric 结论 → 需要真实 DeepSeek + 人工评审
 - 6 条阻塞 gap 的实现决策见 `openspec/changes/archive/2026-12-29-add-p0-foundation/design.md` 第 12 节；parent-tasks 决策见 `openspec/changes/add-p0-parent-tasks/design.md`
