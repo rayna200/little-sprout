@@ -1,4 +1,4 @@
-# LittleSprout Backend — P0（mock provider：基础底座 + 家园共育 + 管理只读/评测）
+# LittleSprout Backend & Frontend — P0（mock provider）
 
 本目录实现 `add-p0-foundation` 与 `add-p0-parent-tasks` 变更的 FastAPI + SQLite 后端：
 
@@ -14,6 +14,7 @@
 - 管理员只读运营 API（overview/audit-logs/safety-rules/content-sources/eval-runs）
 - 双轨评测 runner（`backend/evals/`）：快跑确定性用例 + 慢跑 provider 样例，JSON 报告输出
 - pytest 快跑验收测试
+- React 18 + Vite + TS + Ant Design 5 三端 SPA（`frontend/`，构建产物由 FastAPI 同源托管）
 
 > 演示项目：内容与规则均为初版草稿，标注“待教研复核”；不宣称真实园所验证。AI 辅助生成内容必须经教师审核。
 
@@ -106,6 +107,20 @@ uvicorn app.main:app --reload --port 8000
 5. GET /api/classes/cls_demo/overview → 看到任务分布与最近反馈
 ```
 
+## 前端（Teacher / Parent / Admin SPA）
+
+```bash
+cd F:\little-sproutrontend
+npm install
+npm run dev        # 开发：http://127.0.0.1:5173，/api 代理到 8000
+npm run build      # 类型检查 + 构建到 frontend/dist
+```
+
+- 构建后重启/保持后端运行即可通过 FastAPI 同源访问：`/login`、`/teacher/activities`、`/teacher/activities/:id`、`/teacher/classes/:id`、`/p/:token`、`/admin`
+- 页面路由：教师登录/生成候选/保存/编辑/确认/归档/家长任务与班级匿名汇总；家长移动响应式匿名任务页；管理员只读运营与评测页
+- 静态托管配置：`FRONTEND_DIST_DIR`（默认 `frontend/dist`）；无构建产物时 API 仍正常工作
+- 前端不调用任何写管理端接口；不使用 `dangerouslySetInnerHTML`，文本默认转义
+
 ## 双轨评测
 
 ```bash
@@ -129,11 +144,11 @@ cd F:\little-sprout\backend
 .venv\Scripts\python -m pytest -q
 ```
 
-当前快跑套件 **137 passed**；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
+当前快跑套件 **141 passed**；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
 
 ## 当前未包含（归属后续变更）
 
 - 真实 DeepSeek provider 探针与调用（`LLM_PROVIDER=deepseek` 仍为占位实现）→ `add-deepseek-provider`
-- 管理端/教师端/家长端前端页面、Docker、截图与简历材料 → 后续前端/部署变更
+- Docker 单容器、截图与简历材料 → 后续部署/演示变更
 - 慢跑层真实模型评分与人工 rubric 结论 → 需要真实 DeepSeek + 人工评审
 - 6 条阻塞 gap 的实现决策见 `openspec/changes/archive/2026-12-29-add-p0-foundation/design.md` 第 12 节；parent-tasks 决策见 `openspec/changes/add-p0-parent-tasks/design.md`

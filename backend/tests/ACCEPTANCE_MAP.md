@@ -90,11 +90,21 @@
 - 管理员 eval-runs 排序/20 条上限/损坏文件跳过/空目录/权限：`tests/test_evals.py::test_admin_eval_runs_endpoint_order_limit_skip_invalid`
 - 报告目录配置：`tests/test_evals.py::test_evals_reports_dir_config`
 
+
+## 前端与静态托管（PRD §10 / Architecture §10）
+
+- 前端工程构建（React 18 + Vite + TS + Ant Design 5 + React Router 6）：`frontend/package.json`、`src/`；`npm run build`（`tsc --noEmit && vite build`）通过生成 `frontend/dist`
+- 三端页面与交互（登录、教师活动列表/生成/保存、活动详情编辑/确认/归档/家长任务、班级匿名汇总、家长 `/p/:token`、管理员只读 `/admin`）：`frontend/src/pages/` 与 `src/api/`
+- FastAPI 静态托管与 SPA fallback、assets 类型、未知 API JSON、路径穿越防护、无 dist 场景：`backend/tests/test_frontend_hosting.py`（4 个测试）
+- 前端 HTTP 冒烟：uvicorn + 构建产物验证 `/`、`/login`、`/teacher/activities`、`/p/demo-token`、`/admin` 返回 index 且 `/assets/*.js` 正常加载
+- 前端安全：源码无 `dangerouslySetInnerHTML` / `innerHTML`；JWT 仅 localStorage；不持久化家长 token
+
 ## 未覆盖与归属
 
 - **真实 DeepSeek provider 探针与调用（M0.5 真实模型部分）** → `add-deepseek-provider`
 - **管理端只读页面** → 后续前端变更；管理端只读 API 与双轨评测 runner 已在本变更覆盖
-- **前端三端页面、Docker、截图与简历材料** → 后续前端/部署变更
+- **Docker 单容器、截图与简历材料** → 后续部署/演示变更
+- **浏览器自动化 E2E**（P0 以构建 + 静态托管测试 + HTTP 冒烟验收）→ 后续按需引入
 - **慢跑层真实模型评分/人工 rubric 结论** → `add-deepseek-provider` 接入真实模型后进行
 - **PRD §6.3 的 410→404 冲突**已在本变更同步修正（C-01）
 - **PRD gap 清单中其余非阻塞 gap** 保持原状态，见 `docs/Add-P0-Foundation-Gap-List-v0.1.md`
@@ -102,4 +112,4 @@
 ## 运行结果（2026-12-29）
 
 - 命令：`cd backend && .venv\Scripts\python -m pytest -q`
-- 结果：**137 passed**
+- 结果：**141 passed**
