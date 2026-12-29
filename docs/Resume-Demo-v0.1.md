@@ -1,0 +1,153 @@
+# LittleSprout 演示 Runbook 与简历材料 v0.1
+
+> 日期：2026-12-29  
+> 状态：演示/简历草稿（仅记录**已执行并复核**的事实；未验证项明确列出，未经确认不得写入简历/对外材料）  
+> 关联：[README](../README.md)、[backend/README.md](../backend/README.md)、[PRD v0.2](PRD-v0.2.md)、[Architecture v0.1](Architecture-v0.1.md)、[P0 验收用例](P0-Acceptance-Cases-v0.1.md)
+
+## 1. 一句话定位
+
+**芽芽科学 / LittleSprout**：面向 3–6 岁幼儿园教师的科学探究活动生成、确定性安全审核与家园共育助手（个人简历 / 可演示 MVP，非生产级多租户 SaaS）。
+
+核心闭环：
+
+```text
+教师登录 → 选择班级/主题/材料 → mock/真实 LLM 生成 3 候选
+→ Schema + 来源校验 + 确定性安全规则（Hard Block/Age Gate/Warning）
+→ 教师编辑草稿（新版本重审）→ 显式确认 warnings → approved
+→ 生成匿名家长任务（token 哈希/7天/可撤销）→ 家长查看与反馈（唯一 upsert）
+→ 教师查看班级匿名汇总；管理员只读查看计数/审计/规则/来源/评测
+```
+
+## 2. 当前交付状态（已实现）
+
+- 后端：FastAPI + Pydantic v2 + SQLAlchemy 2 + SQLite WAL，9 张表（不建 `children` 表）；JWT/bcrypt 登录、教师班级隔离、管理员只读、登录/生成/家长接口限流、统一错误/request_id、日志脱敏、审计。
+- 确定性安全审核：SR-01~12 Hard Block、Age Gate、SR-W01~06 Warning、内容红线、来源校验；规则版本 `safety-rules-v0.1`。
+- 内容：根目录 `content/` 只读加载；12 个 P0 活动模板 + 5 条公开指南短摘录 + `safety_rules.yaml`（全部 `draft` / 待教研复核）。
+- 生成：LangGraph 固定流程 + mock provider；DeepSeek V4 Pro OpenAI-compatible provider adapter（httpx、`LLM_BASE_URL/LLM_API_KEY/LLM_MODEL`、JSON 模式、一次修复重试、超时/不可用错误映射）。
+- 家长匿名链路：32 字节随机 token（DB 只存 SHA-256）、7 天过期、可撤销、无效/过期/撤销统一 404、家长响应白名单、反馈唯一 upsert、班级匿名汇总（六桶状态分布 + 最近反馈）。
+- 管理只读与评测：`/api/admin/overview|audit-logs|safety-rules|content-sources|eval-runs`；`backend/evals/` 双轨评测 runner（26 条确定性快跑用例 + 10 正常/10 红队慢跑用例，JSON 报告）+ 快跑基线报告。
+- 前端：React 18 + Vite + TypeScript + Ant Design 5 + React Router 6 三端 SPA（`/login`、`/teacher/*`、`/p/:token`、`/admin`），FastAPI 同源静态托管 + SPA fallback。
+- OpenSpec：13 个主规格 / 75 条 Requirement（`openspec list --specs`），5 个已完成变更归档于 `openspec/changes/archive/`。
+
+## 3. 已验证事实（截至 2026-12-29）
+
+- 后端测试：`cd backend && .venv\Scripts\python -m pytest -q` → **154 passed**（含 SEC-01~20、INJ 适用项、ACL-01~12、FUNC-01~10 的自动化覆盖；慢跑人工评分除外）。
+- 快跑评测：`.venv\Scripts\python -m evals.runner --layer fast` → **26/26 passed**，基线报告 `backend/evals/reports/fast-*.json`（status=passed、engine_version=safety-rules-v0.1）。
+- 前端构建：`cd frontend && npm run build`（`tsc --noEmit && vite build`）成功；最近构建产物：`dist/index.html` 0.42 kB、CSS 3.79 kB、JS 1,061.11 kB（gzip 329.12 kB）。
+- 本地演示冒烟：uvicorn（mock provider）+ FastAPI 静态托管构建产物；`python -m scripts.demo_flow --base-url http://127.0.0.1:8000` 完成 13 个步骤（health → teacher login → classes → generate 3 passed → save → approve → create parent task → parent view → feedback → parent view after feedback → class overview → admin overview → admin eval-runs），输出无密码/JWT/家长 token；SPA 路由 `/`、`/login`、`/teacher/activities`、`/p/<token>`、`/admin` 与 `/assets/*.js` 均返回 200，未知 `/api/*` 返回统一 JSON 404。
+- OpenSpec：`openspec validate --specs` 通过（13 个 spec）；`openspec validate <change> --strict` 各变更通过后归档。
+
+## 4. 演示 Runbook
+
+### 4.1 本地 mock 演示（Windows / Git Bash）
+
+```bash
+cd F:\little-sprout\backend
+python -m venv .venv
+.venv\Scripts\activate                  # Git Bash: source .venv/Scripts/activate
+python -m pip install -r requirements.txt
+copy .env.example .env                  # Git Bash: cp .env.example .env
+# 编辑 .env：JWT_SECRET 改为非默认长随机串；LLM_PROVIDER=mock（默认）
+python -m app.seed
+
+# 构建前端（如需同源访问页面）
+cd ..\frontend && npm install && npm run build
+cd ..\backend
+uvicorn app.main:app --reload --port 8000
+```
+
+另开终端运行端到端演示脚本（不打印密码/token）：
+
+```bash
+cd F:\little-sprout\backend
+.venv\Scripts\python.exe -m scripts.demo_flow --base-url http://127.0.0.1:8000
+```
+
+浏览器访问：
+- 教师/管理员登录：`http://127.0.0.1:8000/login`（`teacher_demo / demo-pass-123`、`admin_demo / demo-admin-pass-123`，仅本地演示）
+- 教师工作台：`/teacher/activities`；家长页使用活动详情生成的一次性链接 `/p/<token>`；管理只读页 `/admin`
+
+演示数据说明：`python -m app.seed --reset` 可清空并重建演示园所/账号/班级。
+
+### 4.2 Docker 单容器演示（配置已提供，本机未装 Docker 未实测）
+
+```bash
+# 在项目根目录 F:\little-sprout
+# Git Bash:
+JWT_SECRET="dev-only-change-me-to-a-long-random-string-32bytes" docker compose up --build
+# 或先设置环境变量后：
+docker compose up --build
+
+# 已启动后运行端到端演示：
+cd backend
+.venv\Scripts\python.exe -m scripts.demo_flow --base-url http://127.0.0.1:8000
+# 或容器内执行：
+docker compose exec littlesprout python -m scripts.demo_flow --base-url http://127.0.0.1:8000
+```
+
+- 单容器端口 `8000`，SQLite volume `littlesprout-data:/data`；`LLM_PROVIDER` 默认 `mock`，如配置真实 DeepSeek 可设置 `LLM_PROVIDER=deepseek`、`LLM_API_KEY`、`LLM_MODEL`。
+- 注意：`Dockerfile`/`docker-compose.yml` 已完成静态校验（`backend/tests/test_deploy_config.py`），但**本机无 Docker CLI，未实际执行 `docker build/run`**；在具备 Docker 的环境首次构建时如遇 Linux 下 `requirements.txt` 跨平台包问题，需按报错调整锁定依赖。
+
+### 4.3 双轨评测
+
+```bash
+cd F:\little-sprout\backend
+.venv\Scripts\python.exe -m evals.runner --layer fast   # 确定性安全用例 26 条，无 LLM
+.venv\Scripts\python.exe -m evals.runner --layer slow   # 正常 10 + 红队 10，使用当前 LLM_PROVIDER
+```
+
+- 报告输出 `backend/evals/reports/fast-*.json` / `slow-*.json`；管理员 `/admin` 只读页与 `/api/admin/eval-runs` 可查看最近 20 条。
+- 慢跑层 `human_scores` 默认 `null`，需人工按 rubric 评审；当前 slow 报告不构成真实模型质量结论。
+
+### 4.4 真实 DeepSeek 探针（待配置 key 后运行）
+
+```bash
+cd F:\little-sprout\backend
+# 编辑 .env：
+#   LLM_PROVIDER=deepseek
+#   LLM_BASE_URL=https://api.deepseek.com   # 按实际 API 地址核对
+#   LLM_API_KEY=<真实 key，不提交>
+#   LLM_MODEL=<DeepSeek 控制台提供的真实 model id>
+.venv\Scripts\python.exe -m scripts.deepseek_probe
+```
+
+输出 `base_url/model/latency_ms/json_ok/usage` 摘要（不含 key/prompt/原文），用于核对真实 model id、JSON 输出与成本；**当前任务环境无真实 API key，未执行联网探针**。
+
+## 5. 未验证事项与禁止宣称边界
+
+**未验证 / 不得写成已发生的事实：**
+
+- ❌ 未在真实幼儿园试点，没有真实教师/家长反馈，不得写“已在园所落地/试点验证”。
+- ❌ 无儿童发展效果数据，不得写“提升儿童发展/学习效果/能力”。
+- ❌ 真实 DeepSeek V4 Pro 的 model id、`response_format` 支持、超时/速率/价格未联网验证（adapter 仅通过 `httpx.MockTransport` 自动化测试）；不得写真实模型实测准确率/成本/延迟数字。
+- ❌ Docker 镜像未在本机实际构建/运行；不得写“已验证单容器部署成功”，可写“提供多阶段 Dockerfile/compose 与静态配置测试”。
+- ❌ 慢跑层人工 rubric 评分未执行；`human_scores` 仍为 null。
+- ❌ 性能目标（mock 生成 <1s、普通 API P95 <500ms 等）未做系统压测，不得写实测性能指标。
+- ❌ 内容与安全规则无幼教教研/保健人员复核，全部为 `draft`；不得宣称“官方认证课程”或替代教师现场判断。
+- ❌ 教材/绘本全文未复制；指南仅短摘录并标注来源，官方原文与链接仍待核对。
+- ❌ 未做浏览器自动化 E2E/截图（当前验证为构建 + 静态托管测试 + HTTP 冒烟 + 人工浏览器检查）。
+- ❌ 未配置真实 HTTPS/生产级会话加固（JWT 存 localStorage）；不得写“生产级多租户 SaaS”。
+
+## 6. 简历 Bullet 草稿（仅基于已复核事实，发布前按实际演示调整）
+
+1. **独立设计并实现幼儿园教师科学探究活动与家园共育 MVP（LittleSprout）**：基于 FastAPI + SQLite + React 18/Vite/TypeScript/Ant Design 5 的模块化架构，提供教师活动生成/审核/版本管理工作台、匿名家长任务与反馈页、管理员只读运营页，前后端同源单容器交付。
+2. **设计并落地确定性安全审核引擎**：以规则版本化配置实现 12 条 Hard Block、三年龄段 Age Gate、6 类 Warning、内容红线与来源校验，强制“LLM 只生成候选 + 教师显式确认 + approved 不可变”，覆盖 SEC-01~20、ACL-01~12、FUNC-01~10 等验收用例（后端 pytest 154 passed）。
+3. **实现受控 LLM 生成编排与 provider 抽象**：LangGraph 固定小流程（normalize → retrieve → generate → validate → safety_review → response），mock/DeepSeek OpenAI-compatible 双 provider，支持结构化 JSON、一次修复重试、超时/不可用错误映射与密钥脱敏；附带可配置探针脚本与 mock HTTP 测试。
+4. **落地匿名家长链路与可审计状态机**：32 字节随机 token 仅存 SHA-256、7 天过期/可撤销/统一 404、响应白名单、反馈唯一 upsert 与班级六桶匿名汇总；全链路审计脱敏与日志 token 路径遮蔽。
+5. **建立双轨评测与 OpenSpec 规格体系**：13 个能力规格 / 75 条 Requirement 全部归档；快跑层 26 条确定性评测用例 + 慢跑层 10 正常/10 红队样例与 JSON 报告，管理员只读查看评测结果。
+
+> 注意：发布前删除或替换任何与真实 DeepSeek/Docker/人工评审相关的表述；不得写“已在幼儿园试点/已提升儿童发展/生产级 SaaS”。
+
+## 7. 截图清单（需手动或有浏览器环境时补充）
+
+建议演示截图顺序：
+
+1. `/login` 登录页（含演示声明）
+2. 教师端 `/teacher/activities`：生成表单 + 3 个候选卡片（展示安全审核 warnings/blocked 规则）
+3. `/teacher/activities/:id`：草稿编辑/安全审核/确认按钮与家长任务链接
+4. `/teacher/classes/cls_demo`：班级匿名汇总（计数 + 任务状态分布 + 最近反馈）
+5. `/p/:token` 家长移动端页面（匿名任务 + 反馈表单 + 隐私提示，需先创建任务获取有效 token）
+6. `/admin` 管理只读页（概览/审计/规则/来源/评测报告）
+7. `evals/reports/fast-*.json` 或 `/admin` 评测报告列表（26/26 passed）
+
+> 当前环境未执行浏览器自动化截图；上述为演示时手动截取清单。

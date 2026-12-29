@@ -1,0 +1,33 @@
+services:
+  littlesprout:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: little-sprout:local
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: "development"
+      DATABASE_URL: "sqlite:////data/little_sprout.db"
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET must be set to a non-default secret}"
+      JWT_EXPIRE_MINUTES: "720"
+      LLM_PROVIDER: "${LLM_PROVIDER:-mock}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.deepseek.com}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-}"
+      LLM_TIMEOUT_SECONDS: "45"
+      LLM_MAX_OUTPUT_TOKENS: "2048"
+      LLM_JSON_MODE: "true"
+      PARENT_TASK_TTL_DAYS: "7"
+      PARENT_RATE_LIMIT_REQUESTS: "60"
+      PARENT_RATE_LIMIT_WINDOW_SECONDS: "60"
+      GENERATION_RATE_LIMIT_SECONDS: "30"
+      CONTENT_DIR: "/app/content"
+      FRONTEND_DIST_DIR: "/app/frontend/dist"
+      EVALS_REPORTS_DIR: "/app/backend/evals/reports"
+    volumes:
+      - littlesprout-data:/data
+    restart: unless-stopped
+
+volumes:
+  littlesprout-data:

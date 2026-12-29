@@ -2,7 +2,7 @@
 
 面向 3–6 岁幼儿园教师的科学探究活动与家园共育助手。
 
-当前阶段：P0 后端（基础底座、家长任务/反馈/汇总、管理只读与双轨评测）、三端 SPA 前端与真实 DeepSeek provider adapter 已实现并通过构建/快跑验收；真实 API 探针需配置 key，Docker 尚未实现。
+当前阶段：P0 全栈（后端、家长任务、管理只读与双轨评测、三端 SPA、DeepSeek adapter、Docker 配置、演示脚本与简历材料）已完成；真实 DeepSeek API 探针需配置 key，Docker 镜像需在具备 Docker 的环境验证，内容待教研复核。
 
 ## 本地运行（P0 后端，mock 模式）
 
@@ -18,8 +18,19 @@ uvicorn app.main:app --reload --port 8000
 
 - 前端构建与开发：`cd frontend && npm install && npm run build`（产物 `frontend/dist` 由 FastAPI 同源托管；开发模式 `npm run dev` 代理 `/api` 到 8000）。
 - 详细步骤、演示账号（`teacher_demo` / `admin_demo`）与接口说明见 [backend/README.md](backend/README.md)。
-- 测试：`cd backend && .venv\Scripts\python -m pytest -q`（当前 152 passed）；验收映射见 [backend/tests/ACCEPTANCE_MAP.md](backend/tests/ACCEPTANCE_MAP.md)。
-- 本阶段不调用真实 DeepSeek；`content/` 模板与规则为演示草稿，**待教研复核**。
+- 测试：`cd backend && .venv\Scripts\python -m pytest -q`（当前 154 passed）；验收映射见 [backend/tests/ACCEPTANCE_MAP.md](backend/tests/ACCEPTANCE_MAP.md)。
+- 端到端演示脚本（服务启动后）：
+  ```bash
+  cd F:\little-sproutackend
+  .venv\Scripts\python.exe -m scripts.demo_flow --base-url http://127.0.0.1:8000
+  ```
+- 双轨评测：`.venv\Scripts\python.exe -m evals.runner --layer fast`（或 `slow`）；报告读取 `backend/evals/reports/`。
+- Docker 单容器（配置已提供，本机未安装 Docker 未实测）：
+  ```bash
+  # 项目根目录 F:\little-sprout
+  JWT_SECRET="dev-only-change-me-to-a-long-random-string-32bytes" docker compose up --build
+  ```
+- 演示 runbook、已验证事实与简历材料见 [docs/Resume-Demo-v0.1.md](docs/Resume-Demo-v0.1.md)；默认 mock 不调用真实 DeepSeek，`content/` 模板与规则为演示草稿，**待教研复核**。
 
 ## 文档
 

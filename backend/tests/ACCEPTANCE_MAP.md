@@ -112,12 +112,20 @@
 - 慢跑层接入真实 DeepSeekProvider（mock transport）：`test_slow_evaluation_with_deepseek_provider`
 - **未做真实联网探针**：当前环境无真实 DeepSeek API key；填入 `.env` 的 `LLM_API_KEY`/`LLM_MODEL` 后运行 `python -m scripts.deepseek_probe` 核对真实 model id/JSON 能力/延迟/成本
 
+
+## 部署配置与演示材料
+
+- 静态校验 Dockerfile 多阶段/路径/非 root/healthcheck/无密钥、`.dockerignore` 排除项、docker-compose 单服务/端口/volume/env：`tests/test_deploy_config.py`
+- 端到端演示脚本 `scripts.demo_flow`：本地 uvicorn + 构建前端 + `.env`(mock) 实机冒烟通过（13 个步骤，输出无密码/JWT/家长 token）
+- 演示 runbook、已验证事实、未验证/禁止宣称清单、简历 bullet 草稿：`docs/Resume-Demo-v0.1.md`
+- **未执行**：本机无 Docker CLI，未实际 `docker build/run`；真实 DeepSeek 联网探针需填 key；浏览器截图/人工 rubric 未执行（均已在 Resume-Demo 文档标注）
+
 ## 未覆盖与归属
 
 - **真实 DeepSeek API 联网探针**：adapter 已完成并用 mock HTTP 测试；需用户填真实 key/model 后运行 `python -m scripts.deepseek_probe` 核对
 - **管理端只读页面** → 后续前端变更；管理端只读 API 与双轨评测 runner 已在本变更覆盖
-- **Docker 单容器、截图与简历材料** → 后续部署/演示变更
-- **浏览器自动化 E2E**（P0 以构建 + 静态托管测试 + HTTP 冒烟验收）→ 后续按需引入
+- **Docker 镜像实际构建/运行**（本机无 Docker；配置已提供并静态测试）、**浏览器截图**、**真实 DeepSeek 联网探针** → 需外部环境/凭据的手动步骤（见 `docs/Resume-Demo-v0.1.md`）
+- **浏览器自动化 E2E 与截图**（P0 以构建 + 静态托管测试 + HTTP 冒烟验收）→ 后续按需引入
 - **慢跑层真实模型评分/人工 rubric 结论** → `add-deepseek-provider` 接入真实模型后进行
 - **PRD §6.3 的 410→404 冲突**已在本变更同步修正（C-01）
 - **PRD gap 清单中其余非阻塞 gap** 保持原状态，见 `docs/Add-P0-Foundation-Gap-List-v0.1.md`
@@ -125,4 +133,4 @@
 ## 运行结果（2026-12-29）
 
 - 命令：`cd backend && .venv\Scripts\python -m pytest -q`
-- 结果：**152 passed**
+- 结果：**154 passed**

@@ -121,6 +121,18 @@ npm run build      # 类型检查 + 构建到 frontend/dist
 - 静态托管配置：`FRONTEND_DIST_DIR`（默认 `frontend/dist`）；无构建产物时 API 仍正常工作
 - 前端不调用任何写管理端接口；不使用 `dangerouslySetInnerHTML`，文本默认转义
 
+## 端到端演示脚本与 Docker
+
+```bash
+# 先启动服务（见上），然后：
+.venv\Scripts\python.exe -m scripts.demo_flow --base-url http://127.0.0.1:8000
+```
+
+- 脚本顺序验证 health → 教师登录 → 班级 → 生成 3 候选 → 保存 → 确认（warning ack）→ 创建家长任务 → 家长查看/反馈 → 班级汇总 → 管理员 overview/eval-runs；输出摘要不含密码/JWT/家长 token。
+- 项目根提供 `Dockerfile`、`.dockerignore`、`docker-compose.yml`（多阶段 node:24-alpine 前端构建 + python:3.13-slim 运行时、非 root 65534、/data volume、healthcheck、无密钥内置），并由 `tests/test_deploy_config.py` 做静态配置校验。
+- **本机未安装 Docker CLI，未实际执行 `docker build/run`**；在 Docker 环境可用 `JWT_SECRET=... docker compose up --build`（详见根 README 与 `docs/Resume-Demo-v0.1.md`）。
+- 演示/简历材料与未验证边界：见 [../docs/Resume-Demo-v0.1.md](../docs/Resume-Demo-v0.1.md)。
+
 ## 真实 DeepSeek Provider（OpenAI-compatible）
 
 默认仍为 `LLM_PROVIDER=mock`（离线测试/演示）。要启用真实 DeepSeek V4 Pro：
@@ -169,11 +181,11 @@ cd F:\little-sprout\backend
 .venv\Scripts\python -m pytest -q
 ```
 
-当前快跑套件 **152 passed**；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
+当前快跑套件 **154 passed**；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
 
 ## 当前未包含（归属后续变更）
 
 - 真实 DeepSeek API 联网探针需用户提供 key/model 后运行 `python -m scripts.deepseek_probe`（adapter 与 mock HTTP 测试已完成）
-- Docker 单容器、截图与简历材料 → 后续部署/演示变更
+- Docker 镜像实际构建/运行（本机无 Docker；配置已提供并静态校验）、浏览器截图与真实 DeepSeek 联网探针 → 需外部环境/凭据的手动步骤
 - 慢跑层真实模型评分与人工 rubric 结论 → 需要真实 DeepSeek + 人工评审
 - 6 条阻塞 gap 的实现决策见 `openspec/changes/archive/2026-12-29-add-p0-foundation/design.md` 第 12 节；parent-tasks 决策见 `openspec/changes/add-p0-parent-tasks/design.md`
