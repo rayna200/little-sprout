@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_settings, require_teacher
+from app.gateway.deps import get_db, get_settings, require_teacher
 from app.core.config import Settings
 from app.models.db import User
 from app.schemas.parent import (

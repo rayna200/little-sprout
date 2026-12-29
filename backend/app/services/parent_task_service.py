@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.database import new_id, utc_now_iso
-from app.core.errors import AppError
+from app.gateway.errors import AppError
 from app.core.security import generate_parent_token, hash_parent_token
 from app.models.db import (
     Activity,

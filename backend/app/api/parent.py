@@ -5,8 +5,8 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
-from app.core.errors import AppError
+from app.gateway.deps import get_db
+from app.gateway.errors import AppError
 from app.schemas.parent import (
     ParentFeedbackRequest,
     ParentFeedbackResponse,

@@ -36,3 +36,16 @@ class AppError(Exception):
         self.message = message
         self.details = details if details is not None else {}
         self.status_code = status_code or ERROR_STATUS_CODES.get(code, 400)
+
+
+def error_envelope(
+    *,
+    request_id: str,
+    code: str,
+    message: str,
+    details: Any | None = None,
+) -> dict[str, Any]:
+    return {
+        "error": {"code": code, "message": message, "details": details or {}},
+        "request_id": request_id,
+    }

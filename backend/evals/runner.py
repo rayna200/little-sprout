@@ -11,7 +11,7 @@ import yaml
 from app.agent.graph import build_generation_graph
 from app.agent.provider import LLMProvider, create_provider
 from app.core.config import ConfigError, Settings, load_settings
-from app.core.errors import AppError
+from app.gateway.errors import AppError
 from app.services.content import load_content
 from app.services.safety_engine import (
     ContentValidationError,

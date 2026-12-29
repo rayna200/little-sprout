@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import (
+from app.gateway.deps import (
     get_content_pack,
     get_db,
     get_settings,

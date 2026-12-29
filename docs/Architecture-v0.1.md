@@ -22,8 +22,8 @@ Browser
   └─ 管理只读页 (/admin)
           │
           ▼
-FastAPI 应用（同源托管前端构建产物）
-  ├─ 网关/中间件：request_id、CORS、体积限制、错误封装、限流
+FastAPI 应用（app/application.py 装配；同源托管前端构建产物）
+  ├─ 网关层（app/gateway/）：request_id、请求体限制、结构化日志脱敏、统一错误/异常封装、限流、鉴权依赖
   ├─ 认证/授权：JWT（教师/管理员）+ 家长 token
   ├─ 路由层（api/）：auth、classes、activities、parent_tasks、admin、health
   ├─ Schema 层（schemas/）：Pydantic 请求/响应/活动内容
@@ -48,16 +48,24 @@ little-sprout/
 │  └─ safety_rules.yaml          # SR 规则配置（数值/关键词/限制）
 ├─ backend/
 │  ├─ app/
-│  │  ├─ main.py                 # FastAPI 入口、静态托管、中间件
+│  │  ├─ main.py                 # FastAPI 入口（app = create_app()）
+│  │  ├─ application.py          # 应用装配：DB/内容/provider/图、gateway/路由/静态托管
+│  │  ├─ gateway/                # 显式网关层（与业务层分离）
+│  │  │  ├─ setup.py             # setup_gateway：日志/限流器/app.state/中间件/异常处理器注册
+│  │  │  ├─ middleware.py        # request_id、请求体大小限制、结构化请求日志、异常兜底
+│  │  │  ├─ handlers.py          # AppError/校验/HTTP/未捕获异常统一处理器
+│  │  │  ├─ errors.py            # AppError、ERROR_STATUS_CODES、统一错误 envelope
+│  │  │  ├─ deps.py              # JWT 鉴权、角色/归属依赖、DB/配置/内容依赖
+│  │  │  ├─ rate_limit.py        # 登录/生成/家长公开接口限流器
+│  │  │  └─ logging.py           # 日志配置、token 路径脱敏、结构化请求日志
 │  │  ├─ core/
 │  │  │  ├─ config.py            # 环境变量、路径、阈值
 │  │  │  ├─ database.py          # engine/session、SQLite WAL
-│  │  │  ├─ security.py          # 密码哈希、JWT、家长 token
-│  │  │  └─ errors.py            # 统一错误与异常
+│  │  │  └─ security.py          # 密码哈希、JWT、家长 token
 │  │  ├─ models/                 # SQLAlchemy ORM
 │  │  ├─ schemas/                # Pydantic v2
-│  │  ├─ api/                    # 路由模块
-│  │  ├─ services/               # 业务服务
+│  │  ├─ api/                    # 路由模块（依赖 app.gateway.deps / errors）
+│  │  ├─ services/               # 业务服务（不含网关/限流/鉴权）
 │  │  ├─ agent/
 │  │  │  ├─ graph.py             # LangGraph 固定流程
 │  │  │  ├─ provider.py          # provider 接口 + mock/deepseek
@@ -119,14 +127,28 @@ little-sprout/
 
 ```text
 请求进入
- → 中间件：request_id、CORS、body 大小、必要限流、统一异常封装
- → 认证中间件：解析用户 JWT（教师/管理员）或公开家长 token 路由
+ → 中间件：request_id、请求体大小限制、结构化日志、统一异常兜底
+ → 认证/授权依赖：解析用户 JWT（教师/管理员）或公开家长 token 路由
  → 路由 handler：参数校验（Pydantic）
  → 权限/归属检查：org_id、class_id、teacher_id、角色
  → 服务层：业务逻辑 + 事务 + 审计
  → 统一响应/错误：
-    { "error": { "code", "message", "details" }, "request_id": "..." }
+    { "error": { "code": "..." , "message": "...", "details": {} }, "request_id": "..." }
 ```
+
+**显式网关层代码归属（`backend/app/gateway/`）：**
+
+| 模块 | 职责 |
+|---|---|
+| `setup.py` | `setup_gateway(app, settings)`：初始化日志、创建三个限流器到 `app.state`、注册中间件与异常处理器 |
+| `middleware.py` | HTTP 中间件：`X-Request-Id`/request_id、请求体大小限制（413）、结构化请求日志、未捕获异常 500 兜底 |
+| `handlers.py` | `AppError` / `RequestValidationError` / `StarletteHTTPException` / `Exception` 统一异常处理器 |
+| `errors.py` | `AppError`、`ERROR_STATUS_CODES`、`error_envelope()` 统一错误结构 |
+| `deps.py` | `get_settings`/`get_content_pack`/`get_db`/`get_current_user`/`require_teacher`/`require_teacher_or_admin`/`require_admin` |
+| `rate_limit.py` | `LoginRateLimiter`、`GenerationRateLimiter`、`ParentRateLimiter`（进程内限流） |
+| `logging.py` | `littlesprout` 结构化日志配置、`redact_log_path()` 家长 token 路径脱敏、`log_request()` |
+
+应用工厂 `application.py` 只负责数据库/内容/provider/图初始化、`setup_gateway(app, settings)`、路由注册与前端静态托管；业务层（`services/`、`agent/`、`core/security.py`、`evals/`）通过 `app.gateway.errors.AppError` 使用统一错误，路由层通过 `app.gateway.deps` 获取鉴权依赖。
 
 ### 5.1 鉴权模型
 

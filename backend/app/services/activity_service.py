@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import new_id, utc_now_iso
-from app.core.errors import AppError
+from app.gateway.errors import AppError
 from app.models.db import (
     Activity,
     ActivityVersion,

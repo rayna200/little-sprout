@@ -9,7 +9,7 @@ import bcrypt
 import jwt
 
 from app.core.config import Settings
-from app.core.errors import AppError
+from app.gateway.errors import AppError
 
 
 def hash_password(password: str) -> str:

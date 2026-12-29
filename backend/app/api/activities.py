@@ -5,13 +5,13 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
-from app.api.deps import (
+from app.gateway.deps import (
     get_content_pack,
     get_db,
     require_teacher,
     require_teacher_or_admin,
 )
-from app.core.errors import AppError
+from app.gateway.errors import AppError
 from app.models.db import Classroom, User
 from app.schemas.activity import (
     ActivityDetailOut,

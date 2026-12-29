@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import AppError
+from app.gateway.errors import AppError
 from app.models.db import (
     Activity,
     AuditLog,

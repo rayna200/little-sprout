@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from app.application import _redact_log_path
+from app.gateway.logging import redact_log_path
 from app.core.security import generate_parent_token, hash_parent_token
 from app.models.db import ParentTask
 from app.services.parent_task_service import derive_task_status
@@ -59,14 +59,14 @@ def test_derive_task_status_priority():
     assert derive_task_status(revoked, now) == "revoked"
 
 
-def test_redact_log_path():
+def testredact_log_path():
     assert (
-        _redact_log_path("/api/parent/tasks/abc123")
+        redact_log_path("/api/parent/tasks/abc123")
         == "/api/parent/tasks/[redacted]"
     )
     assert (
-        _redact_log_path("/api/parent/tasks/abc123/feedback")
+        redact_log_path("/api/parent/tasks/abc123/feedback")
         == "/api/parent/tasks/[redacted]/feedback"
     )
-    assert _redact_log_path("/api/activities/act_1") == "/api/activities/act_1"
-    assert _redact_log_path("/api/health") == "/api/health"
+    assert redact_log_path("/api/activities/act_1") == "/api/activities/act_1"
+    assert redact_log_path("/api/health") == "/api/health"

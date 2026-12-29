@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db, require_teacher_or_admin
-from app.core.errors import AppError
+from app.gateway.deps import get_current_user, get_db, require_teacher_or_admin
+from app.gateway.errors import AppError
 from app.models.db import Classroom, User
 from app.schemas.auth import ClassOut, ClassesResponse
 from app.schemas.parent import ClassOverviewResponse

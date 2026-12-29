@@ -7,8 +7,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.errors import AppError
 from app.core.security import decode_access_token
+from app.gateway.errors import AppError
 from app.models.db import User
 from app.services.content import ContentPack
 

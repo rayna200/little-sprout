@@ -8,7 +8,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agent.provider import LLMProvider, ProviderTimeoutError, ProviderUnavailableError
 from app.core.config import Settings
-from app.core.errors import AppError
+from app.gateway.errors import AppError
 from app.services.content import ContentPack
 from app.services.safety_engine import (
     ContentValidationError,

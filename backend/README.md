@@ -15,8 +15,27 @@
 - 双轨评测 runner（`backend/evals/`）：快跑确定性用例 + 慢跑 provider 样例，JSON 报告输出
 - pytest 快跑验收测试
 - React 18 + Vite + TS + Ant Design 5 三端 SPA（`frontend/`，构建产物由 FastAPI 同源托管）
+- 显式网关层 `backend/app/gateway/`（见下）
 
 > 演示项目：内容与规则均为初版草稿，标注“待教研复核”；不宣称真实园所验证。AI 辅助生成内容必须经教师审核。
+
+## 网关层（`backend/app/gateway/`）
+
+显式网关层集中承载请求进入应用后的横切职责，业务层（`api/`、`services/`、`models/`、`agent/`）不重复实现：
+
+| 模块 | 职责 |
+|---|---|
+| `setup.py` | `setup_gateway(app, settings)`：初始化日志、创建三个限流器（`app.state.login_limiter` / `generation_limiter` / `parent_rate_limiter`）、注册请求中间件与异常处理器 |
+| `middleware.py` | HTTP 中间件：`X-Request-Id`/request_id、请求体大小限制（413）、结构化请求日志、未捕获异常 500 兜底 |
+| `handlers.py` | 统一异常处理器：`AppError`、`RequestValidationError`、`StarletteHTTPException`、未捕获异常 |
+| `errors.py` | `AppError`、`ERROR_STATUS_CODES`、`error_envelope()` 统一错误响应格式 |
+| `deps.py` | 鉴权与基础依赖：`get_settings`、`get_content_pack`、`get_db`、`get_current_user`、`require_teacher`、`require_teacher_or_admin`、`require_admin` |
+| `rate_limit.py` | `LoginRateLimiter`、`GenerationRateLimiter`、`ParentRateLimiter`（进程内限流） |
+| `logging.py` | `littlesprout` 结构化日志配置、`redact_log_path()` 家长 token 路径脱敏、`log_request()` |
+
+- 依赖方向：`api/*` 路由使用 `app.gateway.deps` 与 `app.gateway.errors`；`services/`、`core/security.py`、`agent/`、`evals/` 使用 `app.gateway.errors.AppError`；`gateway/` 不反向依赖 `application.py`/`api/`。
+- `application.py` 只负责应用装配：配置/数据库/内容/provider/LangGraph 图初始化 → `setup_gateway(app, settings)` → 注册 `/api` 路由 → 前端静态托管与 SPA fallback。
+- 目录与架构图见 [docs/Architecture-v0.1.md](../docs/Architecture-v0.1.md) §2/§3/§5。
 
 ## 环境与依赖
 
