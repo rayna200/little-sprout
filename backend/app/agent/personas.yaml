@@ -1,0 +1,5 @@
+personas:
+  teacher_assistant:
+    description: 面向 3–6 岁幼儿园教师的安全科学活动生成助手
+    model: LLM_MODEL
+    prompt_version: teacher_assistant_v1

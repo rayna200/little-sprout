@@ -1,0 +1,364 @@
+version: 1
+
+templates:
+  - id: sink_float_34
+    title: 沉与浮初体验
+    theme: 沉与浮
+    age_bands: ["3-4"]
+    domain: 科学
+    duration_minutes: 10
+    requires_adult: true
+    materials:
+      - 透明塑料盆
+      - 清水
+      - 大块塑料积木
+      - 木块
+    steps:
+      - 先猜一猜哪些会浮起来
+      - 轻轻放入水中看一看
+    safety_notes:
+      - 成人全程陪同，水浅、防滑
+      - 不用玻璃杯和小零件
+    observation_indicators:
+      - 是否愿意先表达自己的猜想
+      - 能否说出看到的现象
+    home_extension: 和家长一起找 3 样安全物品放进水里猜沉浮，成人全程陪同，活动后洗手。
+    safety_rule_refs: ["SR-W01"]
+    source_ids:
+      - template:sink_float_34
+      - guide:3-6-science-inquiry
+      - guide:3-6-science-sink-float
+    version: 1
+    status: draft
+
+  - id: shadow_34
+    title: 影子变变变初体验
+    theme: 影子变变变
+    age_bands: ["3-4"]
+    domain: 科学
+    duration_minutes: 10
+    requires_adult: true
+    materials:
+      - 手电筒
+      - 白色卡纸
+      - 大块积木
+    steps:
+      - 成人打开手电筒照一照积木
+      - 看一看影子在哪里
+    safety_notes:
+      - 成人操作手电筒，不直射眼睛
+      - 不用激光笔
+    observation_indicators:
+      - 能否发现积木旁边有影子
+      - 是否愿意指一指影子
+    home_extension: 晚上和家长用手电筒照一照玩具，找一找影子在哪里（成人操作手电筒）。
+    safety_rule_refs: ["SR-10"]
+    source_ids:
+      - template:shadow_34
+      - guide:3-6-science-inquiry
+      - guide:3-6-science-shadow-light
+    version: 1
+    status: draft
+
+  - id: sound_34
+    title: 声音在哪里
+    theme: 声音从哪里来
+    age_bands: ["3-4"]
+    domain: 科学
+    duration_minutes: 10
+    requires_adult: true
+    materials:
+      - 纸盒
+      - 木勺
+      - 大块积木
+    steps:
+      - 敲一敲纸盒和积木，听一听声音
+      - 说一说声音是从哪里来的
+    safety_notes:
+      - 成人全程陪同，声音不要太大
+      - 不用玻璃制品
+    observation_indicators:
+      - 是否愿意模仿听到的声音
+      - 能否指出发声的物品
+    home_extension: 和家长找一找家里会发出声音的安全物品，轻轻敲一敲并说一说。
+    safety_rule_refs: []
+    source_ids:
+      - template:sound_34
+      - guide:3-6-science-inquiry
+    version: 1
+    status: draft
+
+  - id: color_34
+    title: 颜色变变变
+    theme: 颜色变变变
+    age_bands: ["3-4"]
+    domain: 科学
+    duration_minutes: 10
+    requires_adult: true
+    materials:
+      - 透明塑料杯
+      - 清水
+      - 食用色素（成人滴加）
+      - 白纸
+    steps:
+      - 成人滴一滴食用色素到水里，幼儿看一看
+      - 说一说看到了什么颜色
+    safety_notes:
+      - 成人操作食用色素，不品尝
+      - 活动后洗手
+    observation_indicators:
+      - 能否说出看到的颜色变化
+      - 是否愿意指认颜色
+    home_extension: 和家长用清水和食用色素观察颜色变化，全程成人操作，不品尝，结束后洗手。
+    safety_rule_refs: ["SR-07", "SR-W01", "SR-W02"]
+    source_ids:
+      - template:color_34
+      - guide:3-6-science-inquiry
+    version: 1
+    status: draft
+
+  - id: sink_float_45
+    title: 沉与浮小实验
+    theme: 沉与浮
+    age_bands: ["4-5"]
+    domain: 科学
+    duration_minutes: 12
+    requires_adult: true
+    materials:
+      - 透明塑料盆
+      - 清水
+      - 大块塑料积木
+      - 木块
+    steps:
+      - 先猜一猜哪些会浮起来
+      - 轻轻放入水中观察
+      - 说一说自己的发现
+    safety_notes:
+      - 成人全程陪同，水浅、防滑
+      - 不用玻璃杯和小零件
+    observation_indicators:
+      - 是否先预测再操作
+      - 能否描述沉浮现象
+    home_extension: 和家长一起找 3 样安全物品放进水里猜沉浮，成人全程陪同，活动后洗手。
+    safety_rule_refs: ["SR-W01"]
+    source_ids:
+      - template:sink_float_45
+      - guide:3-6-science-inquiry
+      - guide:3-6-science-sink-float
+    version: 1
+    status: draft
+
+  - id: shadow_45
+    title: 影子变变变
+    theme: 影子变变变
+    age_bands: ["4-5"]
+    domain: 科学
+    duration_minutes: 12
+    requires_adult: true
+    materials:
+      - 手电筒
+      - 白色卡纸
+      - 大块积木
+    steps:
+      - 用手电筒照一照积木，观察影子
+      - 移动手电筒，看看影子怎么变
+      - 说一说自己的发现
+    safety_notes:
+      - 成人操作手电筒，不直射眼睛
+      - 不用激光笔
+    observation_indicators:
+      - 能否发现影子位置的变化
+      - 能否用简单语言描述发现
+    home_extension: 和家长用手电筒照一照玩具，试一试移动手电筒后影子会怎样变化。
+    safety_rule_refs: ["SR-10"]
+    source_ids:
+      - template:shadow_45
+      - guide:3-6-science-inquiry
+      - guide:3-6-science-shadow-light
+    version: 1
+    status: draft
+
+  - id: magnet_45
+    title: 磁铁吸什么
+    theme: 磁铁吸什么
+    age_bands: ["4-5"]
+    domain: 科学
+    duration_minutes: 13
+    requires_adult: true
+    materials:
+      - 大号磁力棒
+      - 铁勺
+      - 塑料积木
+      - 木块
+    steps:
+      - 先猜一猜哪些东西能被吸起来
+      - 用大号磁力棒试一试
+      - 说一说自己的发现
+    safety_notes:
+      - 成人握持磁铁，远离医疗设备
+      - 只用大号磁力棒，不用小磁珠
+    observation_indicators:
+      - 是否先猜测再操作
+      - 能否说出哪些物品被吸引
+    home_extension: 和家长一起用大号磁力棒试一试家里的安全物品，成人握持并远离医疗设备。
+    safety_rule_refs: ["SR-04"]
+    source_ids:
+      - template:magnet_45
+      - guide:3-6-science-inquiry
+      - guide:3-6-science-magnet
+    version: 1
+    status: draft
+
+  - id: seed_45
+    title: 种子发芽观察
+    theme: 种子发芽
+    age_bands: ["4-5"]
+    domain: 科学
+    duration_minutes: 12
+    requires_adult: true
+    materials:
+      - 大颗豆种
+      - 透明封口袋
+      - 湿棉片
+    steps:
+      - 成人提前把大颗豆种装进透明袋并封口固定
+      - 幼儿每天观察种子的变化
+      - 说一说自己的发现
+    safety_notes:
+      - 成人提前封口固定，幼儿不可拆开，不放入口
+      - 活动后洗手，不品尝
+    observation_indicators:
+      - 能否发现种子每天的变化
+      - 是否愿意说出自己的发现
+    home_extension: 和家长一起观察厨房里的大颗豆种，由成人封口固定，幼儿只观察不拆开、不入口。
+    safety_rule_refs: ["SR-04", "SR-W02", "SR-W03", "SR-W06"]
+    source_ids:
+      - template:seed_45
+      - guide:3-6-science-inquiry
+      - guide:3-6-science-seed
+    version: 1
+    status: draft
+
+  - id: magnet_56
+    title: 磁铁的分类小实验
+    theme: 磁铁吸什么
+    age_bands: ["5-6"]
+    domain: 科学
+    duration_minutes: 16
+    requires_adult: true
+    materials:
+      - 大号磁力棒
+      - 铁勺
+      - 木勺
+      - 塑料积木
+    steps:
+      - 提出猜想：哪些物品能被磁铁吸引
+      - 用大号磁力棒逐一测试并分类
+      - 用简单图画或语言记录结果
+      - 分享自己的发现
+    safety_notes:
+      - 成人握持磁铁，远离医疗设备
+      - 只用大号磁力棒，不用小磁珠
+    observation_indicators:
+      - 能否先预测再测试
+      - 能否按结果进行分类
+    home_extension: 和家长一起测试家里的安全物品能否被大号磁力棒吸引，成人握持并远离医疗设备。
+    safety_rule_refs: ["SR-04"]
+    source_ids:
+      - template:magnet_56
+      - guide:3-6-science-inquiry
+      - guide:3-6-science-magnet
+    version: 1
+    status: draft
+
+  - id: seed_56
+    title: 种子发芽记录
+    theme: 种子发芽
+    age_bands: ["5-6"]
+    domain: 科学
+    duration_minutes: 18
+    requires_adult: true
+    materials:
+      - 大颗豆种
+      - 透明封口袋
+      - 湿棉片
+    steps:
+      - 成人提前把大颗豆种封口固定在观察袋中
+      - 幼儿每天观察并画下种子的变化
+      - 比较不同日期的观察结果
+      - 分享自己的发现
+    safety_notes:
+      - 成人提前封口固定，幼儿不可拆开，不放入口
+      - 活动后洗手，不品尝
+    observation_indicators:
+      - 能否持续观察并记录变化
+      - 能否表达自己的发现
+    home_extension: 和家长每天观察大颗豆种的变化并画一画，成人提前封口固定，幼儿不拆开、不入口。
+    safety_rule_refs: ["SR-04", "SR-W02", "SR-W03", "SR-W06"]
+    source_ids:
+      - template:seed_56
+      - guide:3-6-science-inquiry
+      - guide:3-6-science-seed
+    version: 1
+    status: draft
+
+  - id: paper_56
+    title: 纸张站起来
+    theme: 纸张站起来
+    age_bands: ["5-6"]
+    domain: 科学
+    duration_minutes: 16
+    requires_adult: true
+    materials:
+      - A4 纸
+      - 大块积木
+      - 胶棒
+    steps:
+      - 成人提前裁好纸条
+      - 试一试怎样让纸条站起来
+      - 用积木和胶棒固定纸的形状
+      - 分享自己的方法
+    safety_notes:
+      - 成人预裁纸张，幼儿不用剪刀
+      - 不要搭得过高，成人全程陪同
+    observation_indicators:
+      - 能否尝试不同方法让纸站起来
+      - 能否说出自己的发现
+    home_extension: 和家长用旧报纸或画纸试一试让纸站起来的方法，成人在旁协助，注意不要搭得过高。
+    safety_rule_refs: ["SR-03", "SR-W06"]
+    source_ids:
+      - template:paper_56
+      - guide:3-6-science-inquiry
+    version: 1
+    status: draft
+
+  - id: light_transparency_56
+    title: 光与透明
+    theme: 光与透明
+    age_bands: ["5-6"]
+    domain: 科学
+    duration_minutes: 15
+    requires_adult: true
+    materials:
+      - 手电筒
+      - 透明塑料片
+      - 彩色透明纸
+      - 白色卡纸
+    steps:
+      - 猜一猜光能不能穿过这些材料
+      - 成人操作手电筒照一照透明和不透明材料
+      - 说一说自己的发现
+    safety_notes:
+      - 成人操作手电筒，不用激光，不直射眼睛
+      - 避免强光直射眼睛
+    observation_indicators:
+      - 能否区分透明与不透明材料
+      - 能否说出自己的发现
+    home_extension: 和家长用手电筒照一照家里的透明和不透明安全材料，成人在旁提醒不用激光、不直射眼睛。
+    safety_rule_refs: ["SR-10"]
+    source_ids:
+      - template:light_transparency_56
+      - guide:3-6-science-inquiry
+      - guide:3-6-science-shadow-light
+    version: 1
+    status: draft
