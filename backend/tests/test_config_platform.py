@@ -265,3 +265,31 @@ def test_health_returns_503_when_database_unreadable(client):
     assert body["status"] == "unhealthy"
     assert body["database"] == "error"
     assert response.headers.get("x-request-id")
+
+
+def test_parent_rate_limit_and_ttl_config_validation(tmp_path):
+    base = {
+        "jwt_secret": TEST_JWT_SECRET,
+        "database_url": f"sqlite:///{tmp_path / 'parent_cfg.db'}",
+        "content_dir": str(CONTENT_DIR),
+    }
+    settings = load_settings(**base)
+    assert settings.parent_rate_limit_requests == 60
+    assert settings.parent_rate_limit_window_seconds == 60
+    assert settings.parent_task_ttl_days == 7
+    overridden = load_settings(
+        **base,
+        parent_rate_limit_requests=5,
+        parent_rate_limit_window_seconds=30,
+        parent_task_ttl_days=3,
+    )
+    assert overridden.parent_rate_limit_requests == 5
+    assert overridden.parent_rate_limit_window_seconds == 30
+    assert overridden.parent_task_ttl_days == 3
+    for bad in (
+        {"parent_rate_limit_requests": 0},
+        {"parent_rate_limit_window_seconds": 0},
+        {"parent_task_ttl_days": 0},
+    ):
+        with pytest.raises(ConfigError):
+            load_settings(**base, **bad)

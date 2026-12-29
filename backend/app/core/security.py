@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -49,3 +51,13 @@ def decode_access_token(token: str, settings: Settings) -> dict[str, Any]:
     if not isinstance(payload, dict) or not payload.get("sub"):
         raise AppError("AUTH_REQUIRED", "无效的登录凭证", status_code=401)
     return payload
+
+
+def generate_parent_token() -> str:
+    """Generate a URL-safe 32-byte random token for anonymous parent tasks."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_parent_token(token: str) -> str:
+    """Return the SHA-256 hex digest stored in parent_tasks.token_hash."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()

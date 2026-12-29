@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from typing import Any, Callable
 from uuid import uuid4
@@ -13,22 +14,38 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.agent.graph import build_generation_graph
 from app.agent.provider import LLMProvider, create_provider
-from app.api import activities, auth, classes, health
+from app.api import activities, auth, classes, health, parent, parent_tasks
 from app.core.config import Settings, load_settings
 from app.core.database import init_db, make_engine, make_session_factory
 from app.core.errors import AppError
 from app.services.content import load_content
-from app.services.rate_limit import GenerationRateLimiter, LoginRateLimiter
+from app.services.rate_limit import (
+    GenerationRateLimiter,
+    LoginRateLimiter,
+    ParentRateLimiter,
+)
 
 logger = logging.getLogger("littlesprout")
 
 _SECRET_FIELD_TOKENS = ("password", "token", "secret", "api_key", "authorization")
+_PARENT_TOKEN_PATH_RE = re.compile(r"^(/api/parent/tasks/)([^/]+)(/.*)?$")
+
+
+def _redact_log_path(path: str) -> str:
+    match = _PARENT_TOKEN_PATH_RE.match(path)
+    if not match:
+        return path
+    suffix = match.group(3) or ""
+    return f"{match.group(1)}[redacted]{suffix}"
 
 
 def _setup_logging() -> None:
     if not logging.getLogger().handlers:
         logging.basicConfig(level=logging.INFO, format="%(message)s")
     logger.setLevel(logging.INFO)
+    # Our structured request logger is the single access log; disable uvicorn's
+    # default access log so tokens in /api/parent/tasks/<token> are never printed.
+    logging.getLogger("uvicorn.access").disabled = True
 
 
 def _error_envelope(
@@ -73,6 +90,10 @@ def create_app(
     app.state.generation_limiter = GenerationRateLimiter(
         window_seconds=settings.generation_rate_limit_seconds
     )
+    app.state.parent_rate_limiter = ParentRateLimiter(
+        requests=settings.parent_rate_limit_requests,
+        window_seconds=settings.parent_rate_limit_window_seconds,
+    )
 
     @app.middleware("http")
     async def request_context_middleware(
@@ -106,7 +127,7 @@ def create_app(
                             "request_id": request_id,
                             "level": "info",
                             "method": request.method,
-                            "path": request.url.path,
+                            "path": _redact_log_path(request.url.path),
                             "user_id": None,
                             "role": None,
                             "status": 413,
@@ -138,7 +159,7 @@ def create_app(
             "request_id": request_id,
             "level": "info",
             "method": request.method,
-            "path": request.url.path,
+            "path": _redact_log_path(request.url.path),
             "user_id": getattr(request.state, "user_id", None),
             "role": getattr(request.state, "role", None),
             "status": response.status_code,
@@ -219,4 +240,6 @@ def create_app(
     app.include_router(auth.router, prefix="/api")
     app.include_router(classes.router, prefix="/api")
     app.include_router(activities.router, prefix="/api")
+    app.include_router(parent_tasks.router, prefix="/api")
+    app.include_router(parent.router, prefix="/api")
     return app

@@ -132,3 +132,50 @@ class DangerousCandidateProvider:
             model="dangerous-test",
             latency_ms=1,
         )
+
+
+def create_activity_via_api(
+    client,
+    headers: dict[str, str],
+    *,
+    approve: bool = False,
+    class_id: str = "cls_demo",
+    theme: str = "沉与浮",
+    materials: list[str] | None = None,
+) -> dict[str, Any]:
+    materials = materials or ["透明水盆", "清水", "大块塑料积木"]
+    generated = client.post(
+        "/api/activities/generate",
+        headers=headers,
+        json={"class_id": class_id, "theme": theme, "materials": materials},
+    )
+    assert generated.status_code == 200, generated.text
+    candidate = generated.json()["candidates"][0]
+    saved = client.post(
+        "/api/activities",
+        headers=headers,
+        json={"class_id": class_id, "theme": theme, "candidate": candidate},
+    )
+    assert saved.status_code == 201, saved.text
+    detail = saved.json()
+    if approve:
+        approved = client.post(
+            f"/api/activities/{detail['id']}/approve",
+            headers=headers,
+            json={"warnings_acknowledged": True},
+        )
+        assert approved.status_code == 200, approved.text
+        detail = approved.json()
+    return detail
+
+
+def create_parent_task_via_api(
+    client, headers: dict[str, str], activity_id: str
+) -> dict[str, Any]:
+    response = client.post(
+        f"/api/activities/{activity_id}/parent-tasks", headers=headers
+    )
+    assert response.status_code == 201, response.text
+    data = response.json()
+    data["token"] = data["url"].removeprefix("/p/")
+    return data

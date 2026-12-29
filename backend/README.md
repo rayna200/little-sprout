@@ -1,6 +1,6 @@
-# LittleSprout Backend — P0 Foundation（mock provider）
+# LittleSprout Backend — P0（mock provider：基础底座 + 家园共育）
 
-本目录实现 `add-p0-foundation` 变更的 FastAPI + SQLite 后端底座：
+本目录实现 `add-p0-foundation` 与 `add-p0-parent-tasks` 变更的 FastAPI + SQLite 后端：
 
 - 9 张 P0 表（不建 `children` 表），SQLite WAL + 外键约束
 - 用户名/密码登录、JWT、教师班级隔离、管理员只读边界
@@ -8,6 +8,9 @@
 - 确定性安全审核引擎（SR-01~12、Age Gate、SR-W01~06、内容红线、来源校验）
 - LangGraph 固定生成流程 + **mock provider**（不访问网络、不接真实 DeepSeek）
 - 活动保存/编辑版本/确认/归档生命周期与审计日志
+- 匿名家长任务（token 哈希、7 天过期、可撤销、统一 404、响应白名单）与唯一 upsert 反馈
+- 班级匿名汇总（活动/确认/任务计数、六桶状态分布、最近反馈）
+- 家长公开接口限流、日志 token 路径脱敏、审计脱敏
 - pytest 快跑验收测试
 
 > 演示项目：内容与规则均为初版草稿，标注“待教研复核”；不宣称真实园所验证。AI 辅助生成内容必须经教师审核。
@@ -40,6 +43,10 @@ copy .env.example .env                     # Git Bash: cp .env.example .env
 # 编辑 .env：
 #   JWT_SECRET=dev-only-change-me-to-a-long-random-string-32bytes
 #   LLM_PROVIDER=mock（默认；不调用真实 DeepSeek）
+# 可选（默认值）：
+#   PARENT_TASK_TTL_DAYS=7
+#   PARENT_RATE_LIMIT_REQUESTS=60
+#   PARENT_RATE_LIMIT_WINDOW_SECONDS=60
 
 python -m app.seed
 uvicorn app.main:app --reload --port 8000
@@ -47,13 +54,26 @@ uvicorn app.main:app --reload --port 8000
 
 启动后可访问：
 
+**基础 / 教师端**
+
 - `GET http://127.0.0.1:8000/api/health` — 健康检查（不返回任何密钥）
 - `POST http://127.0.0.1:8000/api/auth/login` — 登录获取 JWT
 - `POST http://127.0.0.1:8000/api/activities/generate` — mock 生成 3 个候选（需教师 JWT）
 - `POST http://127.0.0.1:8000/api/activities` — 保存候选为草稿
 - `GET http://127.0.0.1:8000/api/activities` — 列表（教师仅本班；管理员只读全园）
+- `GET http://127.0.0.1:8000/api/classes` — 班级列表
+- `GET http://127.0.0.1:8000/api/classes/:id/overview` — 班级匿名汇总（教师本班 / 管理员同园只读）
+
+**家长任务**
+
+- `POST http://127.0.0.1:8000/api/activities/:id/parent-tasks` — 对 `approved` 活动创建匿名任务，返回 `{task_id,url,expires_at}`（明文 token 只返回一次）
+- `GET http://127.0.0.1:8000/api/activities/:id/parent-tasks` — 教师查看活动任务状态列表（不含 token）
+- `DELETE http://127.0.0.1:8000/api/parent-tasks/:id` — 教师撤销任务
+- `GET http://127.0.0.1:8000/api/parent/tasks/:token` — 家长匿名查看任务快照
+- `POST http://127.0.0.1:8000/api/parent/tasks/:token/feedback` — 家长提交反馈（`done/partial/not_done` + 可选 ≤300 字）
 
 > 说明：`.env` 中若仍为默认 `JWT_SECRET=change-me`，服务会按设计拒绝启动。
+> 家长 token 无效/过期/撤销统一返回 404 `TASK_NOT_FOUND`；家长路径在请求日志中显示为 `/api/parent/tasks/[redacted]`。
 
 ## 演示账号（仅本地演示，公开演示前请修改）
 
@@ -66,6 +86,16 @@ uvicorn app.main:app --reload --port 8000
 
 `python -m app.seed --reset` 会清空并重建演示数据。seed 不创建任何幼儿记录。
 
+## 家长任务快速演示
+
+```text
+1. 教师登录 → 生成候选 → 保存草稿 → approve（warnings_acknowledged=true）
+2. POST /api/activities/{id}/parent-tasks → 返回 /p/{token}
+3. GET /api/parent/tasks/{token} → 匿名校验快照（标题/年龄段/家庭延伸/材料/安全提醒/反馈）
+4. POST /api/parent/tasks/{token}/feedback {"status":"done","feedback_text":"已完成"}
+5. GET /api/classes/cls_demo/overview → 看到任务分布与最近反馈
+```
+
 ## 运行测试
 
 ```bash
@@ -73,11 +103,11 @@ cd F:\little-sprout\backend
 .venv\Scripts\python -m pytest -q
 ```
 
-当前快跑套件 102 个测试全部通过；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
+当前快跑套件 **127 passed**；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
 
-## 本变更未包含（归属后续变更）
+## 当前未包含（归属后续变更）
 
-- 家长任务/反馈/班级汇总 API（ACL-05~09、ACL-12、FUNC-10、INJ-07）→ `add-p0-parent-tasks`
-- 真实 DeepSeek provider 探针与调用（`LLM_PROVIDER=deepseek` 的调用路径为占位，会返回 `LLM_UNAVAILABLE`）→ `add-deepseek-provider`
-- 前端三个页面、管理端只读页、Docker、慢跑层人工评审报告 → 后续前端/部署变更
-- 本变更未修改 PRD 正文；6 条阻塞 gap 的实现决策见 `openspec/changes/add-p0-foundation/design.md` 第 12 节
+- 管理端只读 API/页面、`evals/runner.py` 双轨评测报告 → `add-p0-admin-evals`
+- 真实 DeepSeek provider 探针与调用（`LLM_PROVIDER=deepseek` 仍为占位实现）→ `add-deepseek-provider`
+- 前端三个页面（教师端 `/teacher`、家长 `/p/:token`、管理端 `/admin`）、Docker、截图与简历材料 → 后续前端/部署变更
+- 6 条阻塞 gap 的实现决策见 `openspec/changes/archive/2026-12-29-add-p0-foundation/design.md` 第 12 节；parent-tasks 决策见 `openspec/changes/add-p0-parent-tasks/design.md`

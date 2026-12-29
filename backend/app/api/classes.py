@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_user, get_db, require_teacher_or_admin
 from app.core.errors import AppError
 from app.models.db import Classroom, User
 from app.schemas.auth import ClassOut, ClassesResponse
+from app.schemas.parent import ClassOverviewResponse
+from app.services.class_overview_service import get_class_overview
 
 router = APIRouter(prefix="/classes", tags=["classes"])
 
@@ -37,3 +41,12 @@ def list_classes(
             for row in rows
         ]
     )
+
+
+@router.get("/{class_id}/overview", response_model=ClassOverviewResponse)
+def class_overview(
+    class_id: str,
+    user: User = Depends(require_teacher_or_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return get_class_overview(db, user=user, class_id=class_id)

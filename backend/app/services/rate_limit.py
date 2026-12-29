@@ -59,3 +59,25 @@ class GenerationRateLimiter:
                 return False
             self._last[key] = now
             return True
+
+
+class ParentRateLimiter:
+    """Process-local sliding-window limiter for anonymous parent public APIs."""
+
+    def __init__(self, requests: int = 60, window_seconds: int = 60) -> None:
+        self.requests = requests
+        self.window_seconds = window_seconds
+        self._events: dict[str, list[float]] = defaultdict(list)
+        self._lock = threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            entries = [ts for ts in self._events.get(key, []) if ts > cutoff]
+            if len(entries) >= self.requests:
+                self._events[key] = entries
+                return False
+            entries.append(now)
+            self._events[key] = entries
+            return True

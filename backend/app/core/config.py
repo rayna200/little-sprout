@@ -34,6 +34,8 @@ class Settings(BaseModel):
     max_request_body_bytes: int = 1024 * 1024
     login_rate_limit_failures: int = 5
     login_rate_limit_window_seconds: int = 900
+    parent_rate_limit_requests: int = 60
+    parent_rate_limit_window_seconds: int = 60
 
     @classmethod
     def from_env(cls, **overrides: Any) -> "Settings":
@@ -76,6 +78,8 @@ class Settings(BaseModel):
             "max_request_body_bytes": _int("MAX_REQUEST_BODY_BYTES", 1024 * 1024),
             "login_rate_limit_failures": _int("LOGIN_RATE_LIMIT_FAILURES", 5),
             "login_rate_limit_window_seconds": _int("LOGIN_RATE_LIMIT_WINDOW_SECONDS", 900),
+            "parent_rate_limit_requests": _int("PARENT_RATE_LIMIT_REQUESTS", 60),
+            "parent_rate_limit_window_seconds": _int("PARENT_RATE_LIMIT_WINDOW_SECONDS", 60),
         }
         data.update(overrides)
         try:
@@ -114,6 +118,12 @@ class Settings(BaseModel):
             raise ConfigError("LOGIN_RATE_LIMIT_FAILURES 必须大于 0")
         if self.login_rate_limit_window_seconds <= 0:
             raise ConfigError("LOGIN_RATE_LIMIT_WINDOW_SECONDS 必须大于 0")
+        if self.parent_task_ttl_days <= 0:
+            raise ConfigError("PARENT_TASK_TTL_DAYS 必须大于 0")
+        if self.parent_rate_limit_requests <= 0:
+            raise ConfigError("PARENT_RATE_LIMIT_REQUESTS 必须大于 0")
+        if self.parent_rate_limit_window_seconds <= 0:
+            raise ConfigError("PARENT_RATE_LIMIT_WINDOW_SECONDS 必须大于 0")
 
 
 def load_settings(**overrides: Any) -> Settings:
