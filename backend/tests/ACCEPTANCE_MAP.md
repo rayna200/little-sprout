@@ -109,8 +109,8 @@
 - API 集成生成成功且响应/日志不含 dummy key 与完整 prompt：`test_api_integration_deepseek_success_no_secret_leak`
 - 修复重试透传 repair_errors：`test_api_repair_retry_with_deepseek_provider`
 - 探针摘要/不含 key/prompt、非 deepseek 退出码：`test_probe_summary_and_cli`
-- 慢跑层接入真实 DeepSeekProvider（mock transport）：`test_slow_evaluation_with_deepseek_provider`
-- **未做真实联网探针**：当前环境无真实 DeepSeek API key；填入 `.env` 的 `LLM_API_KEY`/`LLM_MODEL` 后运行 `python -m scripts.deepseek_probe` 核对真实 model id/JSON 能力/延迟/成本
+- 慢跑层接入真实 DeepSeekProvider（mock transport）：`test_slow_evaluation_with_deepseek_provider`；真实 DeepSeek V4 Pro 慢跑报告 `evals/reports/slow-20261230T085423763858Z.json`（20/20 用例完成无执行错误，58/60 候选 passed、2 blocked，human_scores 待人工评审）
+- **真实联网验证（2026-12-30，本地 key 不提交）**：API model id 为 `deepseek-v4-pro`；`scripts.deepseek_probe` `json_ok=true`（约 19s，completion 1252/含 reasoning 1099）；真实 `POST /api/activities/generate` 返回 3 个 passed 候选（约 36.7s，`repair_count=0`）；真实 provider 下 18 步 `scripts.demo_flow` 通过。因 reasoning tokens 调整默认 `LLM_MAX_OUTPUT_TOKENS=8192`、`LLM_TIMEOUT_SECONDS=120`（`tests/test_deepseek_provider.py`/`test_deploy_config.py` 同步断言）。
 
 
 ## 部署配置与演示材料
@@ -119,7 +119,7 @@
 - 端到端演示脚本 `scripts.demo_flow`：本地 uvicorn + 构建前端 + `.env`(mock) 实机冒烟通过 **18 个步骤**（新增资源库 create→update→review→export→archive），输出含 `resource_id/resource_status/resource_version`，无密码/JWT/家长 token/资源正文
 - 演示 runbook、已验证事实、未验证/禁止宣称清单、简历 bullet 草稿：`docs/Resume-Demo-v0.1.md`
 - 浏览器 E2E 与截图（2026-12-29）：本地 mock 服务 Chromium/In-app Browser 验证管理员登录/`/admin`/`/admin/resources` 新建-编辑-审核-归档-含归档搜索-导出提示、教师登录/生成 3 候选/活动详情/班级汇总、家长匿名页；7 张脱敏截图存于 `docs/screenshots/`，记录见 `docs/Resume-Demo-v0.1.md` §7
-- **未执行/未覆盖**：本机无 Docker CLI，未实际 `docker build/run`；真实 DeepSeek 联网探针需填 key；慢跑层人工 rubric 未执行；浏览器 E2E 未覆盖 Firefox/Safari、真实移动设备、资源库导入文件选择器与下载文件落盘校验
+- **未执行/未覆盖**：本机无 Docker CLI，未实际 `docker build/run`；慢跑层人工 rubric 未执行（真实模型报告由 `evals.runner --layer slow` 生成）；浏览器 E2E 未覆盖 Firefox/Safari、真实移动设备、资源库导入文件选择器与下载文件落盘校验
 
 ## 管理员资源库（ADR-0005 / PRD M7、§5.2、§6.4、§14）
 

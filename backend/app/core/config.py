@@ -27,8 +27,8 @@ class Settings(BaseModel):
     llm_base_url: str = "https://api.deepseek.com"
     llm_api_key: str = ""
     llm_model: str = ""
-    llm_timeout_seconds: int = 45
-    llm_max_output_tokens: int = 2048
+    llm_timeout_seconds: int = 120
+    llm_max_output_tokens: int = 8192
     llm_json_mode: bool = True
     parent_task_ttl_days: int = 7
     generation_rate_limit_seconds: int = 30
@@ -88,8 +88,8 @@ class Settings(BaseModel):
             "llm_base_url": _str("LLM_BASE_URL", "https://api.deepseek.com"),
             "llm_api_key": _str("LLM_API_KEY", ""),
             "llm_model": _str("LLM_MODEL", ""),
-            "llm_timeout_seconds": _int("LLM_TIMEOUT_SECONDS", 45),
-            "llm_max_output_tokens": _int("LLM_MAX_OUTPUT_TOKENS", 2048),
+            "llm_timeout_seconds": _int("LLM_TIMEOUT_SECONDS", 120),
+            "llm_max_output_tokens": _int("LLM_MAX_OUTPUT_TOKENS", 8192),
             "llm_json_mode": _bool("LLM_JSON_MODE", True),
             "parent_task_ttl_days": _int("PARENT_TASK_TTL_DAYS", 7),
             "generation_rate_limit_seconds": _int("GENERATION_RATE_LIMIT_SECONDS", 30),

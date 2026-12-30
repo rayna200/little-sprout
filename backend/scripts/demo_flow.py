@@ -38,7 +38,7 @@ def run_demo(
     material_list = materials or ["透明水盆", "清水", "大块塑料积木"]
     steps: list[str] = []
 
-    with httpx.Client(base_url=base_url.rstrip("/"), timeout=30.0) as client:
+    with httpx.Client(base_url=base_url.rstrip("/"), timeout=180.0) as client:
 
         def call(
             method: str,

@@ -36,7 +36,7 @@ class LLMProvider(Protocol):
         payload: dict[str, Any],
         *,
         repair_errors: list[str] | None = None,
-        timeout_seconds: int = 45,
+        timeout_seconds: int = 120,
     ) -> ProviderResult: ...
 
 
@@ -60,7 +60,7 @@ class MockProvider:
         payload: dict[str, Any],
         *,
         repair_errors: list[str] | None = None,
-        timeout_seconds: int = 45,
+        timeout_seconds: int = 120,
     ) -> ProviderResult:
         started = time.perf_counter()
         template = payload["grounding"]["template"]
@@ -153,7 +153,7 @@ class DeepSeekProvider:
         payload: dict[str, Any],
         *,
         repair_errors: list[str] | None = None,
-        timeout_seconds: int = 45,
+        timeout_seconds: int = 120,
     ) -> ProviderResult:
         started = time.perf_counter()
         system_prompt = str(payload.get("system_prompt") or "teacher_assistant")

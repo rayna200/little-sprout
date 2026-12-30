@@ -67,7 +67,7 @@ def test_docker_compose_config():
     assert "${JWT_SECRET:?" in env["JWT_SECRET"]
     assert env["LLM_PROVIDER"] == "${LLM_PROVIDER:-mock}"
     assert env["LLM_JSON_MODE"] == "true"
-    assert env["LLM_MAX_OUTPUT_TOKENS"] == "2048"
+    assert env["LLM_MAX_OUTPUT_TOKENS"] == "8192"
     assert env["CONTENT_DIR"] == "/app/content"
     assert env["FRONTEND_DIST_DIR"] == "/app/frontend/dist"
     assert env["EVALS_REPORTS_DIR"] == "/app/backend/evals/reports"

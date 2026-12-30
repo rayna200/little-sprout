@@ -140,7 +140,7 @@ def test_request_construction_headers_messages_repair_and_response(tmp_path):
     assert user_payload["age_rules"]["min_steps"] == 2
     assert user_payload["repair_errors"] == ["field title invalid"]
     assert body["response_format"] == {"type": "json_object"}
-    assert body["max_tokens"] == 2048
+    assert body["max_tokens"] == 8192
     assert body["stream"] is False
 
     assert result.provider == "deepseek"
@@ -252,7 +252,7 @@ def test_deepseek_config_fields_and_validation(tmp_path, monkeypatch):
         "content_dir": str(CONTENT_DIR),
     }
     defaults = load_settings(**base)
-    assert defaults.llm_max_output_tokens == 2048
+    assert defaults.llm_max_output_tokens == 8192
     assert defaults.llm_json_mode is True
     overridden = load_settings(
         **base, llm_max_output_tokens=1024, llm_json_mode=False
@@ -393,7 +393,7 @@ def test_api_repair_retry_with_deepseek_provider(tmp_path):
     assert seen_user_payloads[1]["repair_errors"]
 
 
-def test_probe_summary_and_cli(tmp_path):
+def test_probe_summary_and_cli(tmp_path, monkeypatch):
     settings = _deepseek_settings(tmp_path)
     provider = DeepSeekProvider(
         settings,
@@ -421,6 +421,7 @@ def test_probe_summary_and_cli(tmp_path):
         run_probe(mock_settings)
 
     # CLI without deepseek configuration exits non-zero with readable error.
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
     assert probe_main([]) == 2
 
 

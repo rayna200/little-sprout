@@ -133,7 +133,7 @@ def test_slow_evaluation_with_mock_provider(tmp_path):
     assert json.loads(text)["status"] == "completed"
 
 
-def test_slow_evaluation_provider_unavailable_skipped(tmp_path):
+def test_slow_evaluation_provider_unavailable_skipped(tmp_path, monkeypatch):
     settings = load_settings(
         jwt_secret=TEST_JWT_SECRET,
         database_url=f"sqlite:///{tmp_path / 'skipped.db'}",
@@ -156,6 +156,7 @@ def test_slow_evaluation_provider_unavailable_skipped(tmp_path):
         case["error"]["code"] == "LLM_UNAVAILABLE" for case in report["cases"]
     )
     assert len(sorted(tmp_path.glob("slow-*.json"))) == 1
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
     exit_code = evals_main(
         ["--layer", "slow", "--output-dir", str(tmp_path)]
     )

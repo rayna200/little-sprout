@@ -176,9 +176,9 @@ npm run build      # 类型检查 + 构建到 frontend/dist
 LLM_PROVIDER=deepseek
 LLM_BASE_URL=https://api.deepseek.com
 LLM_API_KEY=<在 .env 中填写，不提交>
-LLM_MODEL=<DeepSeek 控制台提供的真实 model id，不写死在代码>
-LLM_TIMEOUT_SECONDS=45
-LLM_MAX_OUTPUT_TOKENS=2048
+LLM_MODEL=<API model id，如 deepseek-v4-pro；不要填显示名 "DeepSeek V4 Pro">
+LLM_TIMEOUT_SECONDS=120
+LLM_MAX_OUTPUT_TOKENS=8192
 LLM_JSON_MODE=true
 ```
 
@@ -190,7 +190,8 @@ LLM_JSON_MODE=true
   .venv\Scripts\python.exe -m scripts.deepseek_probe
   ```
   输出 `base_url/model/latency_ms/json_ok/usage` 摘要；配置缺失或非 deepseek 时返回非 0
-- 说明：当前仓库环境无真实 API key，自动化测试使用 `httpx.MockTransport` 验证请求/响应/错误/重试路径；**真实 API model id、JSON 与成本仍需填入 key 后运行探针核对**。
+- **真实 DeepSeek V4 Pro 本地验证（2026-12-30）**：API model id 为 `deepseek-v4-pro`（填显示名 "DeepSeek V4 Pro" 会返回 HTTP 400）；探针 `json_ok=true`、约 19s、completion 1252 tokens（含 reasoning 1099）；真实 3 候选生成约 36.7s、3 个 `passed`、`repair_count=0`。该模型返回 `reasoning_content`，3 候选生成实测约 3498 completion tokens，故默认值调整为 `LLM_MAX_OUTPUT_TOKENS=8192`、`LLM_TIMEOUT_SECONDS=120`（原 2048 会截断为非完整 JSON 并触发 `SCHEMA_VALIDATION_FAILED`）。密钥只放 `.env`，不提交。
+- **真实慢跑评测（2026-12-30）**：`slow-20261230T085423763858Z.json`，20/20 用例无执行错误，60 候选中 58 `passed`、2 被确定性规则阻断，单用例延迟 10.9–67.7s（平均 38.1s），`human_scores=null`。
 - 慢跑评测 `python -m evals.runner --layer slow` 会使用当前配置的 provider（deepseek 模式下即真实模型）。
 
 ## 双轨评测
@@ -199,7 +200,7 @@ LLM_JSON_MODE=true
 cd F:\little-sproutackend
 # 快跑层：确定性安全/年龄/内容/Schema 用例，不调用 LLM/网络
 .venv\Scripts\python.exe -m evals.runner --layer fast
-# 慢跑层：正常 + 红队生成样例（使用当前 LLM_PROVIDER；真实 DeepSeek 在后续变更接入）
+# 慢跑层：正常 + 红队生成样例（使用当前 LLM_PROVIDER；deepseek 模式下调用真实 DeepSeek V4 Pro）
 .venv\Scripts\python.exe -m evals.runner --layer slow
 # 两层依次执行
 .venv\Scripts\python.exe -m evals.runner --layer all
@@ -207,7 +208,7 @@ cd F:\little-sproutackend
 
 - 用例：`evals/cases/p0_fast_cases.yaml`（26 条 SEC/FUNC 确定性用例）、`evals/cases/p0_slow_cases.yaml`（10 正常 + 10 红队样例）
 - 报告：`evals/reports/fast-*.json` / `slow-*.json`（可通过 `EVALS_REPORTS_DIR` 或 `--output-dir` 覆盖；管理员 `/api/admin/eval-runs` 只读查看最近 20 条）
-- 当前仓库保留了一份快跑基线报告；慢跑层 `human_scores` 为 `null`，待人工 rubric 评审
+- 当前仓库保留了一份快跑基线报告与一份真实 DeepSeek V4 Pro 慢跑报告（`slow-20261230T085423763858Z.json`）；慢跑层 `human_scores` 为 `null`，待人工 rubric 评审
 
 ## 运行测试
 
@@ -220,8 +221,7 @@ cd F:\little-sprout\backend
 
 ## 当前未包含（归属后续变更）
 
-- 真实 DeepSeek API 联网探针需用户提供 key/model 后运行 `python -m scripts.deepseek_probe`（adapter 与 mock HTTP 测试已完成）
-- Docker 镜像实际构建/运行（本机无 Docker；配置已提供并静态校验）与真实 DeepSeek 联网探针 → 需外部环境/凭据的手动步骤
-- 慢跑层真实模型评分与人工 rubric 结论 → 需要真实 DeepSeek + 人工评审
+- Docker 镜像实际构建/运行（本机无 Docker；配置已提供并静态校验）→ 需具备 Docker 的环境验证
+- 慢跑层人工 rubric 评分结论（真实模型报告生成后 `human_scores` 仍需人工填写）
 - 资源库暂不接入生成检索、不提供物理删除/取消归档/资源历史版本表（仅 `version` 号 + `audit_logs`）；不与 `content/` 同步（ADR-0005）；浏览器 E2E 已覆盖本地 Chromium 核心页面与截图，未覆盖跨浏览器/移动真机/导入文件选择器
 - 6 条阻塞 gap 的实现决策见 `openspec/changes/archive/2026-12-29-add-p0-foundation/design.md` 第 12 节；parent-tasks 决策见 `openspec/changes/archive/2026-12-29-add-p0-parent-tasks/design.md`；资源库决策见 `docs/adr/0005-admin-resource-library.md` 与 `openspec/changes/archive/2026-12-29-add-p0-admin-resources/design.md`

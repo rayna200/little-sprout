@@ -200,9 +200,9 @@ normalize_input
 LLM_PROVIDER=mock | deepseek
 LLM_BASE_URL=...
 LLM_API_KEY=...
-LLM_MODEL=...            # DeepSeek V4 Pro 的真实 model id（实施前核对）
-LLM_TIMEOUT_SECONDS=45
-LLM_MAX_OUTPUT_TOKENS=...
+LLM_MODEL=...            # API model id（真实 DeepSeek V4 Pro 为 deepseek-v4-pro，不写死在代码）
+LLM_TIMEOUT_SECONDS=120
+LLM_MAX_OUTPUT_TOKENS=8192
 ```
 
 - Provider 输入：`{messages, json_schema, temperature, max_tokens, timeout}`。
@@ -309,8 +309,9 @@ JWT_EXPIRE_MINUTES=720
 LLM_PROVIDER=mock            # mock | deepseek
 LLM_BASE_URL=https://api.deepseek.com
 LLM_API_KEY=
-LLM_MODEL=                   # DeepSeek V4 Pro 的真实 model id
-LLM_TIMEOUT_SECONDS=45
+LLM_MODEL=                   # API model id（如 deepseek-v4-pro；不要填显示名）
+LLM_TIMEOUT_SECONDS=120
+LLM_MAX_OUTPUT_TOKENS=8192
 PARENT_TASK_TTL_DAYS=7
 GENERATION_RATE_LIMIT_SECONDS=30
 PARENT_RATE_LIMIT_REQUESTS=60
@@ -354,7 +355,7 @@ npm run dev                 # 代理 /api 到 8000
 
 ## 14. 风险与取舍
 
-1. **DeepSeek V4 Pro 真实模型 id / JSON 能力未验证**：先做 provider 探针，再写业务；provider adapter 隔离。
+1. **DeepSeek V4 Pro 真实模型能力**：已本地验证 API model id `deepseek-v4-pro`、JSON 输出、单次生成与 18 步演示；该模型返回 reasoning tokens，需默认 8192 输出预算与 120s 超时；provider adapter 隔离，未做长期稳定性/并发压测。
 2. **没有教研顾问**：内容与规则标注“待复核”；P0 不用真实儿童数据，不宣称试点成果。
 3. **同步生成延迟**：目标 P95 取决于 provider；超时明确错误；P1 再考虑 SSE 进度（不流式展示未审核正文）。
 4. **不引入向量库**：P0 模板量小，确定性标签检索足够；后续内容量大再评估 FTS/embedding。
