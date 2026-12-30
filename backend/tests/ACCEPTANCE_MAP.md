@@ -109,7 +109,7 @@
 - API 集成生成成功且响应/日志不含 dummy key 与完整 prompt：`test_api_integration_deepseek_success_no_secret_leak`
 - 修复重试透传 repair_errors：`test_api_repair_retry_with_deepseek_provider`
 - 探针摘要/不含 key/prompt、非 deepseek 退出码：`test_probe_summary_and_cli`
-- 慢跑层接入真实 DeepSeekProvider（mock transport）：`test_slow_evaluation_with_deepseek_provider`；真实 DeepSeek V4 Pro 慢跑报告 `evals/reports/slow-20261230T085423763858Z.json`（20/20 用例完成无执行错误，58/60 候选 passed、2 blocked，human_scores 待人工评审）
+- 慢跑层接入真实 DeepSeekProvider（mock transport）：`test_slow_evaluation_with_deepseek_provider`；真实 DeepSeek V4 Pro 慢跑报告 `evals/reports/slow-20261230T093242519818Z.json`（20/20 用例完成无执行错误，59/60 候选 passed、1 blocked〔R-09 SR-03〕，含完整候选内容与 rubric 元数据；human_scores 待人工评审）
 - **真实联网验证（2026-12-30，本地 key 不提交）**：API model id 为 `deepseek-v4-pro`；`scripts.deepseek_probe` `json_ok=true`（约 19s，completion 1252/含 reasoning 1099）；真实 `POST /api/activities/generate` 返回 3 个 passed 候选（约 36.7s，`repair_count=0`）；真实 provider 下 18 步 `scripts.demo_flow` 通过。因 reasoning tokens 调整默认 `LLM_MAX_OUTPUT_TOKENS=8192`、`LLM_TIMEOUT_SECONDS=120`（`tests/test_deepseek_provider.py`/`test_deploy_config.py` 同步断言）。
 
 
@@ -144,7 +144,19 @@
 - **PRD §6.3 的 410→404 冲突**已在本变更同步修正（C-01）
 - **PRD gap 清单中其余非阻塞 gap** 保持原状态，见 `docs/Add-P0-Foundation-Gap-List-v0.1.md`
 
+## 受控工具层与内容质量评测（add-content-eval-and-tools）
+
+- 工具注册/白名单/拒绝未知工具：`tests/test_agent_tools.py::test_tool_registry_whitelist_and_tool_contracts`
+- 固定流程调用顺序、`meta.tool_calls` 9 次工具摘要且不泄露参数/notes：`tests/test_agent_tools.py::test_generation_meta_records_tool_calls`
+- rubric 默认 5 维/阈值、非法配置（重复 key/缺维度/越界阈值）拒绝：`tests/test_content_evaluation.py::test_load_rubric_and_invalid_config`
+- 评分表模板与未评分汇总不伪造通过：`tests/test_content_evaluation.py::test_score_template_and_unscored_summary`
+- 合并写入 `human_scores` / `human_score_summary` 与阈值通过/失败判定：`tests/test_content_evaluation.py::test_apply_scores_merges_and_applies_thresholds`
+- 缺项/多余 case/越界/布尔/未知 rubric/空 rater/错误 report/未知字段/notes 超长拒绝：`tests/test_content_evaluation.py::test_merge_rejects_incomplete_or_invalid_scores`
+- CLI `template`/`merge` 与非法输入不落盘：`tests/test_content_evaluation.py::test_rubric_cli_template_and_merge`
+- 慢跑报告完整候选字段 + `rubric_version`/`human_score_summary`（未评分）：`tests/test_evals.py::test_slow_evaluation_with_mock_provider`
+- 真实 DeepSeek 工具化生成（2026-12-30）：单次生成 30.33s、3 候选 passed、`meta.tool_calls` 9 次（3 检索/3 校验/3 安全审核）全部 `ok`；真实慢跑报告保留完整候选与 rubric 元数据（`human_scores=null`）
+
 ## 运行结果（2026-12-30）
 
 - 命令：`cd backend && .venv\Scripts\python -m pytest -q`
-- 结果：**161 passed**（154 + 新增资源库 7 项）
+- 结果：**168 passed**（161 + 工具层/内容评测新增 7 项）

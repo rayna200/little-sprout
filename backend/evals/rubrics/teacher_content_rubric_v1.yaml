@@ -1,0 +1,24 @@
+version: 1
+rubric_version: teacher-content-rubric-v1
+title: 幼儿园科学活动内容质量 rubric
+scale_min: 1
+scale_max: 5
+thresholds:
+  min_dimension_score: 3
+  min_average_score: 3.5
+dimensions:
+  - key: age_fit
+    name: 年龄适配
+    description: 目标、步骤数、时长与表达是否符合目标年龄段（3–6 岁），不超龄、不小学化。
+  - key: material_accessibility
+    name: 材料可获得性
+    description: 材料常见、低成本、安全，教师容易在幼儿园或家庭中准备。
+  - key: step_executability
+    name: 步骤可执行性
+    description: 步骤清晰、顺序合理，可在给定时长内由教师组织实施。
+  - key: safety_notes_completeness
+    name: 安全提示完整性
+    description: 安全提示覆盖主要风险与成人陪同要求，具体可操作。
+  - key: teacher_willingness
+    name: 教师是否愿意使用
+    description: 活动是否有趣、贴合主题，教师愿意在班级中实际采用。

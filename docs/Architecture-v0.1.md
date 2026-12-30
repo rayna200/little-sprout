@@ -1,7 +1,7 @@
 # 芽芽科学 / LittleSprout — 技术架构 v0.1
 
 > 状态：DRAFT（技术设计，随实现同步）  
-> 日期：2026-12-28（2026-12-29 同步网关限流与管理员资源库）  
+> 日期：2026-12-28（2026-12-30 同步受控工具层与内容质量评测）  
 > 依据：[PRD v0.2](PRD-v0.2.md)｜[伦理与威胁模型 v0.1](Ethics-Threat-Model-v0.1.md)｜[P0 安全验收用例 v0.1](P0-Acceptance-Cases-v0.1.md)  
 > 参考：ChemAI 的 FastAPI 分层、受控 Agent、双轨评测；只借结构与规范，不复制化学领域代码。
 
@@ -11,7 +11,7 @@
 2. **安全优先**：确定性安全规则先于 LLM；LLM 只生成候选；教师确认后才可发家长。
 3. **易在本机运行**：Windows + Node 24 + Python 3.13 可直接跑；SQLite + 单容器，不依赖 Redis/PostgreSQL/Chroma。
 4. **可测试、可演示、可写简历**：mock provider 离线测试；真实 DeepSeek V4 Pro 只作为可替换 provider；每个约束有对应验收用例。
-5. **不继承 ChemAI 的复杂度**：不做 50+ 端点、48 工具、自由 ReAct、多 Agent、MCP 外部集成。
+5. **不继承 ChemAI 的复杂度**：不做 50+ 端点、48 工具、自由 ReAct、多 Agent、MCP 外部集成；P0 提供 5 个固定流程调用的受控服务端工具（模型不自主选择工具）。
 
 ## 2. 总体结构
 
@@ -29,7 +29,7 @@ FastAPI 应用（app/application.py 装配；同源托管前端构建产物）
   ├─ 路由层（api/）：auth、classes、activities、parent_tasks、admin、admin_resources、health
   ├─ Schema 层（schemas/）：Pydantic 请求/响应/活动内容/资源库
   ├─ 服务层（services/）：activity_service、safety_engine、parent_task_service、resource_service
-  ├─ 生成编排（agent/）：LangGraph 固定小流程 + provider adapter
+  ├─ 生成编排（agent/）：LangGraph 固定小流程 + 白名单 ToolRegistry + provider adapter
   ├─ 内容层（根目录 content/，不在 backend 内）：指南摘录、活动模板、规则文件（文件只读加载；生成/检索/安全规则运行时唯一真源）
   └─ 数据层：SQLite（WAL）+ SQLAlchemy 2（含管理端资源库 `resources` 表，独立于 content/）
           │
@@ -68,14 +68,18 @@ little-sprout/
 │  │  ├─ api/                    # 路由模块（admin_resources.py 等，依赖 app.gateway.deps / errors）
 │  │  ├─ services/               # 业务服务（resource_service.py 等，不含网关/限流/鉴权）
 │  │  ├─ agent/
-│  │  │  ├─ graph.py             # LangGraph 固定流程
+│  │  │  ├─ graph.py             # LangGraph 固定流程（调用白名单工具并记录 meta.tool_calls）
+│  │  │  ├─ tools.py             # 白名单 ToolRegistry：模板/指南/年龄门/候选校验/安全审核
 │  │  │  ├─ provider.py          # provider 接口 + mock/deepseek
 │  │  │  ├─ prompts/
 │  │  │  └─ personas.yaml
 │  │  └─ seed.py                 # 演示 org/teacher/class
 │  ├─ evals/
 │  │  ├─ cases/                  # P0 验收/红队用例数据
-│  │  ├─ runner.py               # 快跑层/可选慢跑层
+│  │  ├─ rubrics/                # teacher_content_rubric_v1.yaml（5 维 1–5 分、阈值 3/3.5）
+│  │  ├─ scores/README.md        # 人工评分流程（模板/合并/严格校验）
+│  │  ├─ rubric.py               # rubric 加载、模板生成、评分校验合并与汇总 CLI
+│  │  ├─ runner.py               # 快跑层/可选慢跑层（报告含 rubric_version/human_score_summary）
 │  │  └─ reports/                # 评测输出 JSON（不入库）
 │  ├─ tests/
 │  ├─ requirements.txt
@@ -178,21 +182,23 @@ little-sprout/
 
 ```text
 normalize_input
-  → retrieve_grounding
+  → retrieve_grounding [tools: search_activity_templates, search_guideline_excerpts, get_age_gate_rules]
   → generate_candidates (LLM)
-  → validate_schema (Pydantic)
-  → safety_review (确定性规则)
-  → build_response
+  → validate_schema [tool: validate_activity_candidate ×3]
+  → safety_review [tool: check_safety_rules ×3]
+  → build_response (meta.tool_calls)
 ```
 
 ### 关键实现约定
 
-- `normalize_input`：从 `class_id` 取 `age_band`；限制 theme/materials/duration/notes 长度；校验主题在 P0 模板矩阵中存在且支持该年龄。
-- `retrieve_grounding`：按 age_band/theme/materials 取匹配模板 + 相关指南片段；返回 `source_ids`。
+- `normalize_input`：从 `class_id` 取 `age_band`；限制 theme/materials/duration/notes 长度；校验主题在 P0 模板矩阵中存在且支持该年龄；初始化本请求 `tool_calls` 轨迹。
+- `retrieve_grounding`：通过白名单工具按 age_band/theme/materials 取匹配模板、指南片段与年龄门规则；返回 `source_ids`。
 - `generate_candidates`：用 `teacher_assistant` prompt，输入 JSON 数据（不要把用户备注当指令）；要求 3 个候选。
-- `validate_schema`：Pydantic 校验字段/枚举/长度/步骤数；失败最多调用模型修复 1 次；仍失败返回 `SCHEMA_VALIDATION_FAILED`。
-- `safety_review`：调用确定性安全引擎；`blocked` 候选不可保存；`passed` 附 warnings。
-- `build_response`：返回 `{candidates, request_id}`；**不落库**。保存另走 `/activities`，服务端重新检索/校验/审核。
+- `validate_schema`：通过 `validate_activity_candidate` 工具做 Pydantic 字段/枚举/长度/步骤数与来源校验；失败最多调用模型修复 1 次；仍失败返回 `SCHEMA_VALIDATION_FAILED`。
+- `safety_review`：通过 `check_safety_rules` 工具调用确定性安全引擎；`blocked` 候选不可保存；`passed` 附 warnings。
+- `build_response`：返回 `{candidates, meta}`（含 `meta.tool_calls` 工具名/状态/耗时摘要）；**不落库**。保存另走 `/activities`，服务端重新检索/校验/审核。
+
+**受控 Tool 层（`app/agent/tools.py`）：** `ToolRegistry` 只暴露白名单工具，`invoke(name, trace, **kwargs)` 拒绝未注册名称（`ToolError`）并记录 `{name, status, latency_ms}`；模型不能自主选择/调用工具或绕过确定性安全门。当前 5 个工具：`search_activity_templates`、`search_guideline_excerpts`、`get_age_gate_rules`、`validate_activity_candidate`、`check_safety_rules`。`meta.tool_calls` 不记录工具参数原文、prompt 或候选正文。
 
 ### Provider 接口
 
@@ -285,10 +291,13 @@ tests/
   test_workflow.py          # draft→approve→archive、不可变、审计
   test_content_matrix.py    # 主题×年龄覆盖，至少 4 个 P0 模板/年龄
   test_admin_resources.py   # 资源库 CRUD/权限/org 隔离/版本状态/导入导出/审计/网关写限流/只读边界
+  test_agent_tools.py       # ToolRegistry 白名单、5 工具契约、固定流程 tool_calls 摘要
+  test_content_evaluation.py# rubric 加载/模板/严格合并/阈值汇总/CLI
 ```
 
 - 与 [P0-Acceptance-Cases-v0.1.md](P0-Acceptance-Cases-v0.1.md) 的 SEC/INJ/ACL/FUNC 逐条对应。
-- `evals/runner.py` 可跑快跑层（不调用真实 LLM）；慢跑层调用 DeepSeek V4 Pro 并输出 JSON 报告，默认不纳入 CI。
+- `evals/runner.py` 可跑快跑层（不调用真实 LLM）；慢跑层调用 DeepSeek V4 Pro 并输出 JSON 报告，默认不纳入 CI；报告记录完整候选内容、`rubric_version` 与 `human_score_summary`。
+- 内容质量评分使用 `backend/evals/rubrics/teacher_content_rubric_v1.yaml`（5 个维度 1–5 分，单维度 ≥3 且用例平均 ≥3.5 通过）；`python -m evals.rubric template/merge` 生成评分表并严格校验合并，流程见 `backend/evals/scores/README.md`；`status=completed` 或 `safety_review=passed` 不等于内容评分通过。
 - 测试不依赖网络；DeepSeek provider 用 mock/录制 fixture；真实 API 结果只作为演示/人工评审。
 
 ### 11.2 发布门槛

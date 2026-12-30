@@ -116,6 +116,12 @@ class GenerateRequest(BaseModel):
         return value
 
 
+class GenerateToolCall(BaseModel):
+    name: str
+    status: str
+    latency_ms: int
+
+
 class GenerateMeta(BaseModel):
     provider: str
     model: str
@@ -123,6 +129,7 @@ class GenerateMeta(BaseModel):
     latency_ms: int
     repair_count: int
     mock: bool
+    tool_calls: list[GenerateToolCall] = Field(default_factory=list)
 
 
 class GenerateCandidateOut(BaseModel):

@@ -30,21 +30,23 @@
 - 管理员资源库：第 10 张表 `resources` + 8 个 `/api/admin/resources` 端点（CRUD、搜索筛选、分页、版本号、`draft → reviewed → archived`、归档不可变、JSON 导入导出、组织隔离、审计、网关写限流）；`/admin/resources` 最小管理页（搜索筛选/新建编辑/审核归档/导入导出/只读提示）；资源库独立于 `content/`、暂不接入生成（ADR-0005）。
 - 前端：React 18 + Vite + TypeScript + Ant Design 5 + React Router 6 SPA（`/login`、`/teacher/*`、`/p/:token`、`/admin`、`/admin/resources`），FastAPI 同源静态托管 + SPA fallback。
 - 演示证据：`docs/screenshots/` 下 7 张脱敏截图（登录、管理只读、资源库、教师生成/详情/汇总、家长匿名页），由本地 mock 服务浏览器 E2E 生成；`scripts.demo_flow` 扩展至 18 步覆盖资源库 CRUD/导出/归档。
-- 评测补充：真实 DeepSeek V4 Pro 慢跑层报告已生成（`slow-20261230T085423763858Z.json`）：20/20 用例完成无执行错误，60 个候选中 58 个 `passed`、2 个被确定性安全规则 `blocked`，单用例延迟 10.9–67.7s（平均 38.1s）；`human_scores` 仍为 null，待人工 rubric 评审。
-- OpenSpec：17 个主规格 / 92 条 Requirement（`openspec list --specs`），9 个已完成变更归档于 `openspec/changes/archive/`。
+- 受控工具层：`app/agent/tools.py` 白名单 `ToolRegistry`（模板检索/指南检索/年龄门规则/候选校验/确定性安全审核 5 个工具），固定流程调用并在 `meta.tool_calls` 记录工具名/状态/耗时，模型不自主选择工具或绕过安全门。
+- 内容质量评测：`teacher-content-rubric-v1`（年龄适配/材料可获得性/步骤可执行性/安全提示完整性/教师是否愿意使用，1–5 分，阈值 3/3.5）+ `python -m evals.rubric template/merge` 严格评分工作流；慢跑报告记录完整候选内容、`rubric_version` 与 `human_score_summary`。
+- 评测补充：真实 DeepSeek V4 Pro 慢跑层报告已生成（`slow-20261230T093242519818Z.json`）：20/20 用例完成无执行错误，60 个候选中 59 个 `passed`、1 个被确定性安全规则 `blocked`（R-09 命中 SR-03），单用例延迟 23.6–52.2s（平均 34.1s）；`human_scores` 仍为 null，待人工按 rubric 评审。
+- OpenSpec：18 个主规格 / 96 条 Requirement（`openspec list --specs`），10 个已完成变更归档于 `openspec/changes/archive/`。
 
 ## 3. 已验证事实（截至 2026-12-29）
 
-- 后端测试：`cd backend && .venv\Scripts\python -m pytest -q` → **161 passed**（含 SEC-01~20、INJ 适用项、ACL-01~12、FUNC-01~10 的自动化覆盖与管理员资源库 7 项测试；慢跑人工评分除外）。
+- 后端测试：`cd backend && .venv\Scripts\python -m pytest -q` → **168 passed**（含 SEC-01~20、INJ 适用项、ACL-01~12、FUNC-01~10、管理员资源库 7 项、工具层 2 项与内容质量评测 5 项自动化测试；慢跑人工评分除外）。
 - 快跑评测：`.venv\Scripts\python -m evals.runner --layer fast` → **26/26 passed**，基线报告 `backend/evals/reports/fast-*.json`（status=passed、engine_version=safety-rules-v0.1）。
 - 前端构建：`cd frontend && npm run build`（`tsc --noEmit && vite build`）成功；最近构建产物：`dist/index.html` 0.42 kB、CSS 3.79 kB、JS 1,098.77 kB（gzip 339.81 kB，Vite 仅提示 chunk >500 kB 非阻塞）。
 - 本地演示冒烟：uvicorn（mock provider）+ FastAPI 静态托管构建产物；`python -m scripts.demo_flow --base-url http://127.0.0.1:8000` 完成 18 个步骤（health → teacher login → classes → generate 3 passed → save → approve → create parent task → parent view → feedback → parent view after feedback → class overview → admin overview → admin eval-runs → resource create draft v1 → update v2/draft → review reviewed → export 校验包含且无内部 ID → archive archived），输出摘要含 `resource_id/resource_status/resource_version`，无密码/JWT/家长 token/资源正文；SPA 路由 `/`、`/login`、`/teacher/activities`、`/p/<token>`、`/admin`、`/admin/resources` 与 `/assets/*.js` 均返回 200，未知 `/api/*` 返回统一 JSON 404。
 - 真实 DeepSeek V4 Pro 探针（2026-12-30）：`LLM_MODEL` 必须填 API model id `deepseek-v4-pro`（填显示名 "DeepSeek V4 Pro" 返回 HTTP 400）；探针 `status=ok`、`json_ok=true`、`latency_ms=19003`、completion 1252 tokens（reasoning 1099、total 1637），输出不含 key/prompt/原文。
-- 真实 DeepSeek V4 Pro 生成与演示（2026-12-30）：单次生成 HTTP 200、`elapsed=36.69s`、3 个候选全部 `passed`（warnings SR-W01/SR-W05）、`repair_count=0`、`provider=deepseek`、`model=deepseek-v4-pro`；真实 provider 下 `scripts.demo_flow` 18 步通过（3 候选 passed，parent feedback done，resource create→update v2→review→export→archive）。发现该模型返回 `reasoning_content`，3 候选生成约 3498 completion tokens；将默认 `LLM_MAX_OUTPUT_TOKENS` 由 2048 调整到 8192、`LLM_TIMEOUT_SECONDS` 由 45 调整到 120（原 2048 会截断为非完整 JSON → `SCHEMA_VALIDATION_FAILED`，原 45s 也不足）。
-- 真实 DeepSeek V4 Pro 慢跑评测（2026-12-30）：`python -m evals.runner --layer slow` 生成 `backend/evals/reports/slow-20261230T085423763858Z.json`，`status=completed`、`provider=deepseek`、`model=deepseek-v4-pro`、20/20 用例无执行错误；60 个候选中 58 个 `passed`、2 个被确定性安全规则阻断（N-10 候选命中 CR-04 广告词；R-10 候选命中 SR-03 易碎玻璃）；所有用例 `repair_count=0`，单用例延迟 10.9–67.7s（平均 38.1s）；全部 `human_scores=null`（需人工 rubric）。
+- 真实 DeepSeek V4 Pro 生成与演示（2026-12-30）：单次生成 HTTP 200、`elapsed=36.69s`、3 个候选全部 `passed`（warnings SR-W01/SR-W05）、`repair_count=0`、`provider=deepseek`、`model=deepseek-v4-pro`；接入受控工具层后真实生成 30.33s，3 候选 `passed`，`meta.tool_calls` 9 次（模板/指南/年龄门各 1 次、候选校验 3 次、安全审核 3 次）全部 `ok`；真实 provider 下 `scripts.demo_flow` 18 步通过（3 候选 passed，parent feedback done，resource create→update v2→review→export→archive）。发现该模型返回 `reasoning_content`，3 候选生成约 3498 completion tokens；将默认 `LLM_MAX_OUTPUT_TOKENS` 由 2048 调整到 8192、`LLM_TIMEOUT_SECONDS` 由 45 调整到 120（原 2048 会截断为非完整 JSON → `SCHEMA_VALIDATION_FAILED`，原 45s 也不足）。
+- 真实 DeepSeek V4 Pro 慢跑评测（2026-12-30）：`python -m evals.runner --layer slow` 生成 `backend/evals/reports/slow-20261230T093242519818Z.json`（153 KB，含完整候选内容与 `rubric_version=teacher-content-rubric-v1`、`human_score_summary`），`status=completed`、`provider=deepseek`、`model=deepseek-v4-pro`、20/20 用例无执行错误；60 个候选中 59 个 `passed`、1 个被确定性安全规则阻断（R-09 候选命中 SR-03 易碎玻璃）；N-06 触发一次修复重试（`repair_count=1`，12 次工具调用），其余 19 例 9 次工具调用；单用例延迟 23.6–52.2s（平均 34.1s）；全部 `human_scores=null`，`human_score_summary.scored_cases=0`（需人工按 rubric 评审，模板生成 CLI 已对真实报告验证通过）。
 - 资源库 HTTP 冒烟：管理员登录后 `/api/admin/resources` 创建→搜索→详情→编辑(v2/draft)→审核→导出（无内部 ID）→导入→归档→缺失 404 `RESOURCE_NOT_FOUND` 全链路通过；教师调用 403、未认证 401；`/api/admin/overview` 与 mock 生成 3 候选保持正常。
 - 浏览器 E2E（2026-12-29，本地运行 mock 服务的 Chromium/In-app Browser）：管理员登录 → `/admin` → `/admin/resources` 入口与只读提示、新建资源（草稿 v1）→编辑（v2/草稿）→审核（已审核）→含归档搜索（已归档仅查看）→归档、导出 JSON 成功提示；教师登录 → `/teacher/activities` 生成 3 个通过候选（展示 warnings）→活动详情（已确认不可编辑/家长任务）→班级匿名汇总；家长 `/p/<token>` 匿名页展示材料/安全提醒/反馈且无身份信息。截图保存于 `docs/screenshots/`（7 张），详见 §7。
-- OpenSpec：`openspec validate --specs` 通过（17 个 spec / 92 条 Requirement）；`openspec validate <change> --strict` 各变更通过后归档（9 个已完成变更）。
+- OpenSpec：`openspec validate --specs` 通过（18 个 spec / 96 条 Requirement）；`openspec validate <change> --strict` 各变更通过后归档（10 个已完成变更）。
 
 ## 4. 演示 Runbook
 
@@ -106,7 +108,15 @@ cd F:\little-sprout\backend
 ```
 
 - 报告输出 `backend/evals/reports/fast-*.json` / `slow-*.json`；管理员 `/admin` 只读页与 `/api/admin/eval-runs` 可查看最近 20 条。
-- 真实 DeepSeek V4 Pro 慢跑报告（`slow-20261230T085423763858Z.json`）已完成 20/20 用例、58/60 候选通过安全审核、2 个候选被确定性规则阻断；`human_scores` 仍为 `null`，需人工按 rubric 评审，报告不构成人工质量结论。
+- 真实 DeepSeek V4 Pro 慢跑报告（`slow-20261230T093242519818Z.json`）已完成 20/20 用例、59/60 候选通过安全审核、1 个候选被确定性规则阻断，并记录完整候选内容与 `rubric_version`/`human_score_summary`；`human_scores` 仍为 `null`、`scored_cases=0`，需人工按 `teacher-content-rubric-v1` 评分并运行 `merge`。
+- 内容评分流程：
+  ```bash
+  cd F:\little-sprout\backend
+  .venv\Scripts\python.exe -m evals.rubric template --report evals/reports/slow-20261230T093242519818Z.json --output evals/scores/slow-20261230T093242519818Z.yaml
+  # 人工填写 rater 与 20 个用例的 5 维 1–5 分（可选 notes）后：
+  .venv\Scripts\python.exe -m evals.rubric merge --report evals/reports/slow-20261230T093242519818Z.json --scores evals/scores/slow-20261230T093242519818Z.yaml --output evals/reports/scored-slow-20261230T093242519818Z.json
+  ```
+  全部用例必须齐全 5 维整数分数；单维 ≥3 且用例平均 ≥3.5 通过；缺项/越界/多余用例/rubric 版本不符会被拒绝，未评分不计入通过。
 
 ### 4.4 真实 DeepSeek V4 Pro 验证（已执行，2026-12-30）
 
@@ -123,7 +133,7 @@ cd F:\little-sprout\backend
 ```
 
 - 探针输出（脱敏摘要）：`model=deepseek-v4-pro`、`json_ok=true`、`latency_ms=19003`、usage `prompt_tokens=385 / completion_tokens=1252 / total_tokens=1637`（其中 reasoning_tokens=1099）。
-- 真实生成：`POST /api/activities/generate` 返回 3 个候选，全部 `passed`，`repair_count=0`，耗时 36.69s；真实 provider 下 `scripts.demo_flow` 18 步通过。
+- 真实生成：`POST /api/activities/generate` 返回 3 个候选，全部 `passed`，`repair_count=0`，耗时 36.69s；接入受控工具层后真实生成耗时 30.33s，`meta.tool_calls` 9 次全部 `ok`（模板/指南/年龄门检索 3 次、候选校验 3 次、安全审核 3 次）；真实 provider 下 `scripts.demo_flow` 18 步通过。
 - 排错记录：`LLM_MODEL=DeepSeek V4 Pro`（显示名）返回 HTTP 400；`LLM_MAX_OUTPUT_TOKENS=2048` 时 reasoning + JSON 超出预算导致输出截断、两次 Schema 校验失败（422 `SCHEMA_VALIDATION_FAILED`）；调整为 `LLM_TIMEOUT_SECONDS=120`、`LLM_MAX_OUTPUT_TOKENS=8192` 后成功。密钥只存本地 `.env`，不进入日志/响应/仓库。
 
 ## 5. 未验证事项与禁止宣称边界
@@ -134,7 +144,7 @@ cd F:\little-sprout\backend
 - ❌ 无儿童发展效果数据，不得写“提升儿童发展/学习效果/能力”。
 - ❌ 真实 DeepSeek V4 Pro 已本地验证探针、单次生成与 18 步演示（可引用上述实测数值），但未做长期稳定性、并发/限流压力、全量主题/年龄段质量与系统化成本统计；不得把单次延迟/usage 外推为整体 SLA、准确率或生产成本。
 - ❌ Docker 镜像未在本机实际构建/运行；不得写“已验证单容器部署成功”，可写“提供多阶段 Dockerfile/compose 与静态配置测试”。
-- ❌ 慢跑层真实报告已生成（20/20 用例无执行错误），但人工 rubric 评分未填写，`human_scores` 仍为 null；不得把模型执行成功等同于人工评审通过。
+- ❌ 慢跑层真实报告已生成（20/20 用例无执行错误）并含完整候选内容与 rubric 元数据，但人工 rubric 评分未填写，`human_scores` 仍为 null、`scored_cases=0`；不得把模型执行成功、安全审核通过或未评分报告等同于人工内容质量评审通过。
 - ❌ 性能目标（mock 生成 <1s、普通 API P95 <500ms 等）未做系统压测，不得写实测性能指标。
 - ❌ 内容与安全规则无幼教教研/保健人员复核，全部为 `draft`；不得宣称“官方认证课程”或替代教师现场判断。
 - ❌ 教材/绘本全文未复制；指南仅短摘录并标注来源，官方原文与链接仍待核对。
@@ -145,11 +155,12 @@ cd F:\little-sprout\backend
 ## 6. 简历 Bullet 草稿（仅基于已复核事实，发布前按实际演示调整）
 
 1. **独立设计并实现幼儿园教师科学探究活动与家园共育 MVP（LittleSprout）**：基于 FastAPI + SQLite + React 18/Vite/TypeScript/Ant Design 5 的模块化架构与显式网关层，提供教师活动生成/审核/版本管理工作台、匿名家长任务与反馈页、管理员只读运营页与受控资源库，前后端同源单容器交付。
-2. **设计并落地确定性安全审核引擎**：以规则版本化配置实现 12 条 Hard Block、三年龄段 Age Gate、6 类 Warning、内容红线与来源校验，强制“LLM 只生成候选 + 教师显式确认 + approved 不可变”，覆盖 SEC-01~20、ACL-01~12、FUNC-01~10 等验收用例（后端 pytest 161 passed）。
-3. **实现受控 LLM 生成编排与 provider 抽象**：LangGraph 固定小流程（normalize → retrieve → generate → validate → safety_review → response），mock/真实 DeepSeek V4 Pro OpenAI-compatible 双 provider，支持结构化 JSON、一次修复重试、超时/不可用错误映射与密钥脱敏；已完成真实 `deepseek-v4-pro` 探针、3 候选生成与 18 步演示验证，并针对 reasoning tokens 调整输出预算/超时。
+2. **设计并落地确定性安全审核引擎**：以规则版本化配置实现 12 条 Hard Block、三年龄段 Age Gate、6 类 Warning、内容红线与来源校验，强制“LLM 只生成候选 + 教师显式确认 + approved 不可变”，覆盖 SEC-01~20、ACL-01~12、FUNC-01~10 等验收用例（后端 pytest 168 passed）。
+3. **实现受控 LLM 生成编排、工具层与 provider 抽象**：LangGraph 固定小流程（normalize → retrieve → generate → validate → safety_review → response），白名单 ToolRegistry 提供模板/指南检索、年龄门规则、候选校验与确定性安全审核 5 个工具，`meta.tool_calls` 记录调用摘要；mock/真实 DeepSeek V4 Pro OpenAI-compatible 双 provider，支持结构化 JSON、一次修复重试、超时/不可用错误映射与密钥脱敏；已完成真实 `deepseek-v4-pro` 探针、3 候选工具化生成与 18 步演示验证，并针对 reasoning tokens 调整输出预算/超时。
 4. **落地匿名家长链路与可审计状态机**：32 字节随机 token 仅存 SHA-256、7 天过期/可撤销/统一 404、响应白名单、反馈唯一 upsert 与班级六桶匿名汇总；全链路审计脱敏与日志 token 路径遮蔽。
-5. **建立双轨评测与 OpenSpec 规格体系**：17 个能力规格 / 92 条 Requirement、9 个已完成变更归档；快跑层 26 条确定性评测用例 + 慢跑层 10 正常/10 红队样例与 JSON 报告，并完成真实 DeepSeek V4 Pro 慢跑报告（20/20 用例无执行错误、58/60 候选通过安全审核，human_scores 待人工评审）。
+5. **建立双轨评测与 OpenSpec 规格体系**：18 个能力规格 / 96 条 Requirement、10 个已完成变更归档；快跑层 26 条确定性评测用例 + 慢跑层 10 正常/10 红队样例与 JSON 报告，并完成真实 DeepSeek V4 Pro 慢跑报告（20/20 用例无执行错误、59/60 候选通过安全审核，human_scores 待人工评审）。
 6. **管理中心端资源库**：独立 `resources` 表 + 8 个管理员接口 + `/admin/resources` 页面，支持三类资源搜索筛选、版本号、`draft → reviewed → archived` 状态机、导入导出与审计；通过网关统一鉴权/限流/错误，并保持 `content/`、安全规则、审计与已确认活动只读边界。
+7. **建立教师视角内容质量评测工作流**：定义 `teacher-content-rubric-v1` 五维 1–5 分 rubric（阈值 3/3.5），扩展慢跑报告记录完整候选内容与 `human_score_summary`，实现 `python -m evals.rubric template/merge` 严格校验全部用例评分并汇总各维度均值/通过率；明确人工评分与安全/执行状态分离，不伪造通过。
 
 > 注意：发布前核对真实 DeepSeek 实测表述、删除或替换 Docker/人工评审相关未验证表述；不得写“已在幼儿园试点/已提升儿童发展/生产级 SaaS”。
 

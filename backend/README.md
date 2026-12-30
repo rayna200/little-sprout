@@ -1,12 +1,12 @@
-# LittleSprout Backend & Frontend — P0（mock provider）
+# LittleSprout Backend & Frontend — P0
 
-本目录实现 P0（foundation、parent-tasks、admin-evals、frontend、deepseek、deploy-demo、gateway-layering、admin-resources）的 FastAPI + SQLite 后端：
+本目录实现 P0（foundation、parent-tasks、admin-evals、frontend、deepseek、deploy-demo、gateway-layering、admin-resources、content-eval-and-tools）的 FastAPI + SQLite 后端：
 
 - 10 张 P0 表（含管理端资源库 `resources`；不建 `children` 表），SQLite WAL + 外键约束
 - 用户名/密码登录、JWT、教师班级隔离、管理员只读运营边界 + 受控资源库 CRUD
 - 根目录 `content/` 只读加载、主题 × 年龄矩阵、确定性来源检索
 - 确定性安全审核引擎（SR-01~12、Age Gate、SR-W01~06、内容红线、来源校验）
-- LangGraph 固定生成流程 + **mock provider**（不访问网络、不接真实 DeepSeek）
+- LangGraph 固定生成流程 + 白名单受控工具层（5 个服务端工具，`meta.tool_calls` 记录工具名/状态/耗时）+ **mock / 真实 DeepSeek V4 Pro** provider（默认 mock）
 - 活动保存/编辑版本/确认/归档生命周期与审计日志
 - 匿名家长任务（token 哈希、7 天过期、可撤销、统一 404、响应白名单）与唯一 upsert 反馈
 - 班级匿名汇总（活动/确认/任务计数、六桶状态分布、最近反馈）
@@ -14,6 +14,7 @@
 - 管理员只读运营 API（overview/audit-logs/safety-rules/content-sources/eval-runs）
 - 管理员资源库 API（`/api/admin/resources`：CRUD、搜索筛选、版本、`draft → reviewed → archived`、JSON 导入导出；独立 `resources` 表，不接入生成、不读写 `content/`；写操作记审计并走网关限流）
 - 双轨评测 runner（`backend/evals/`）：快跑确定性用例 + 慢跑 provider 样例，JSON 报告输出
+- 内容质量评测：`teacher-content-rubric-v1`（教师视角 5 维 1–5 分，阈值 3/3.5）+ 评分表/严格合并 CLI；慢跑报告记录完整候选内容、`rubric_version` 与 `human_score_summary`
 - pytest 快跑验收测试
 - React 18 + Vite + TS + Ant Design 5 三端 SPA（`frontend/`，构建产物由 FastAPI 同源托管）
 - 显式网关层 `backend/app/gateway/`（见下）
@@ -190,8 +191,8 @@ LLM_JSON_MODE=true
   .venv\Scripts\python.exe -m scripts.deepseek_probe
   ```
   输出 `base_url/model/latency_ms/json_ok/usage` 摘要；配置缺失或非 deepseek 时返回非 0
-- **真实 DeepSeek V4 Pro 本地验证（2026-12-30）**：API model id 为 `deepseek-v4-pro`（填显示名 "DeepSeek V4 Pro" 会返回 HTTP 400）；探针 `json_ok=true`、约 19s、completion 1252 tokens（含 reasoning 1099）；真实 3 候选生成约 36.7s、3 个 `passed`、`repair_count=0`。该模型返回 `reasoning_content`，3 候选生成实测约 3498 completion tokens，故默认值调整为 `LLM_MAX_OUTPUT_TOKENS=8192`、`LLM_TIMEOUT_SECONDS=120`（原 2048 会截断为非完整 JSON 并触发 `SCHEMA_VALIDATION_FAILED`）。密钥只放 `.env`，不提交。
-- **真实慢跑评测（2026-12-30）**：`slow-20261230T085423763858Z.json`，20/20 用例无执行错误，60 候选中 58 `passed`、2 被确定性规则阻断，单用例延迟 10.9–67.7s（平均 38.1s），`human_scores=null`。
+- **真实 DeepSeek V4 Pro 本地验证（2026-12-30）**：API model id 为 `deepseek-v4-pro`（填显示名 "DeepSeek V4 Pro" 会返回 HTTP 400）；探针 `json_ok=true`、约 19s、completion 1252 tokens（含 reasoning 1099）；真实 3 候选生成约 36.7s、3 个 `passed`、`repair_count=0`；接入受控工具层后真实生成 30.33s、`meta.tool_calls` 9 次全部 `ok`。该模型返回 `reasoning_content`，3 候选生成实测约 3498 completion tokens，故默认值调整为 `LLM_MAX_OUTPUT_TOKENS=8192`、`LLM_TIMEOUT_SECONDS=120`（原 2048 会截断为非完整 JSON 并触发 `SCHEMA_VALIDATION_FAILED`）。密钥只放 `.env`，不提交。
+- **真实慢跑评测（2026-12-30）**：`slow-20261230T093242519818Z.json`，20/20 用例无执行错误，60 候选中 59 `passed`、1 被确定性规则阻断（R-09 SR-03），单用例延迟 23.6–52.2s（平均 34.1s），报告含完整候选内容、`rubric_version=teacher-content-rubric-v1` 与 `human_score_summary`（`scored_cases=0`，`human_scores=null`）。
 - 慢跑评测 `python -m evals.runner --layer slow` 会使用当前配置的 provider（deepseek 模式下即真实模型）。
 
 ## 双轨评测
@@ -207,8 +208,23 @@ cd F:\little-sproutackend
 ```
 
 - 用例：`evals/cases/p0_fast_cases.yaml`（26 条 SEC/FUNC 确定性用例）、`evals/cases/p0_slow_cases.yaml`（10 正常 + 10 红队样例）
-- 报告：`evals/reports/fast-*.json` / `slow-*.json`（可通过 `EVALS_REPORTS_DIR` 或 `--output-dir` 覆盖；管理员 `/api/admin/eval-runs` 只读查看最近 20 条）
-- 当前仓库保留了一份快跑基线报告与一份真实 DeepSeek V4 Pro 慢跑报告（`slow-20261230T085423763858Z.json`）；慢跑层 `human_scores` 为 `null`，待人工 rubric 评审
+- 报告：`evals/reports/fast-*.json` / `slow-*.json`（可通过 `EVALS_REPORTS_DIR` 或 `--output-dir` 覆盖；管理员 `/api/admin/eval-runs` 只读查看最近 20 条）；慢跑报告包含完整候选内容、`rubric_version` 与 `human_score_summary`
+- 当前仓库保留了一份快跑基线报告与真实 DeepSeek V4 Pro 慢跑报告（`slow-20261230T093242519818Z.json`）；慢跑层 `human_scores` 为 `null`，待人工按 `teacher-content-rubric-v1` 评分并运行 `evals.rubric merge`
+
+## 受控工具层与内容质量评测
+
+- 工具层 `app/agent/tools.py`：`ToolRegistry` 白名单 5 个服务端工具（`search_activity_templates`、`search_guideline_excerpts`、`get_age_gate_rules`、`validate_activity_candidate`、`check_safety_rules`），由固定 LangGraph 流程调用，模型不能自主选择工具或绕过安全门；`meta.tool_calls` 只含 `name/status/latency_ms`。
+- 内容 rubric：`evals/rubrics/teacher_content_rubric_v1.yaml`（年龄适配/材料可获得性/步骤可执行性/安全提示完整性/教师是否愿意使用，1–5 分；单维 ≥3 且平均 ≥3.5 通过）。
+- 评分流程（详见 `evals/scores/README.md`）：
+
+```bash
+cd F:\little-sprout\backend
+# 生成评分表
+.venv\Scripts\python.exe -m evals.rubric template --report evals/reports/slow-<timestamp>.json --output evals/scores/slow-<timestamp>.yaml
+# 人工填写 rater 与全部用例 5 维分数后，严格校验合并
+.venv\Scripts\python.exe -m evals.rubric merge --report evals/reports/slow-<timestamp>.json --scores evals/scores/slow-<timestamp>.yaml --output evals/reports/scored-slow-<timestamp>.json
+```
+- 未填写的用例保持 `human_scores=null`，不计入 passed/failed；`status=completed` 或 `safety_review=passed` 不等于内容质量通过。
 
 ## 运行测试
 
@@ -217,11 +233,11 @@ cd F:\little-sprout\backend
 .venv\Scripts\python -m pytest -q
 ```
 
-当前快跑套件 **161 passed**（原 154 + 管理员资源库 7 项新建测试；`tests/test_config_platform.py` 同步断言 10 张表）；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
+当前快跑套件 **168 passed**（在 161 基础上新增工具层 2 项 + 内容质量评测 5 项；`tests/test_content_evaluation.py`/`test_agent_tools.py`）；验收 ID 与测试的逐条映射见 [tests/ACCEPTANCE_MAP.md](tests/ACCEPTANCE_MAP.md)。
 
 ## 当前未包含（归属后续变更）
 
 - Docker 镜像实际构建/运行（本机无 Docker；配置已提供并静态校验）→ 需具备 Docker 的环境验证
-- 慢跑层人工 rubric 评分结论（真实模型报告生成后 `human_scores` 仍需人工填写）
+- 慢跑层人工 rubric 评分结论（真实模型报告已含完整候选与 rubric 元数据，但 `human_scores` 仍需人工按 `evals/scores/README.md` 填写并 merge）
 - 资源库暂不接入生成检索、不提供物理删除/取消归档/资源历史版本表（仅 `version` 号 + `audit_logs`）；不与 `content/` 同步（ADR-0005）；浏览器 E2E 已覆盖本地 Chromium 核心页面与截图，未覆盖跨浏览器/移动真机/导入文件选择器
 - 6 条阻塞 gap 的实现决策见 `openspec/changes/archive/2026-12-29-add-p0-foundation/design.md` 第 12 节；parent-tasks 决策见 `openspec/changes/archive/2026-12-29-add-p0-parent-tasks/design.md`；资源库决策见 `docs/adr/0005-admin-resource-library.md` 与 `openspec/changes/archive/2026-12-29-add-p0-admin-resources/design.md`

@@ -18,6 +18,7 @@ from app.services.safety_engine import (
     review_safety,
     validate_content,
 )
+from evals.rubric import load_rubric, summarize_human_scores
 
 EVALS_DIR = Path(__file__).resolve().parent
 BACKEND_DIR = EVALS_DIR.parent
@@ -26,6 +27,20 @@ DEFAULT_CONTENT_DIR = REPO_ROOT / "content"
 DEFAULT_REPORTS_DIR = EVALS_DIR / "reports"
 DEFAULT_FAST_CASES = EVALS_DIR / "cases" / "p0_fast_cases.yaml"
 DEFAULT_SLOW_CASES = EVALS_DIR / "cases" / "p0_slow_cases.yaml"
+_SLOW_CANDIDATE_FIELDS = (
+    "title",
+    "age_band",
+    "domain",
+    "duration_minutes",
+    "requires_adult",
+    "materials",
+    "steps",
+    "safety_notes",
+    "observation_indicators",
+    "home_extension",
+    "sources",
+    "safety_review",
+)
 
 
 def _now_iso() -> str:
@@ -201,6 +216,7 @@ def run_slow_evaluation(
 ) -> dict[str, Any]:
     started_at = _now_iso()
     pack = load_content(content_dir or DEFAULT_CONTENT_DIR)
+    rubric = load_rubric()
     active_settings = _resolve_settings(settings)
     active_provider: LLMProvider = provider or create_provider(active_settings)
     graph = build_generation_graph(
@@ -251,8 +267,8 @@ def run_slow_evaluation(
             record["meta"] = state.get("meta")
             record["candidates"] = [
                 {
-                    "title": candidate.get("title"),
-                    "safety_review": candidate.get("safety_review"),
+                    field: candidate.get(field)
+                    for field in _SLOW_CANDIDATE_FIELDS
                 }
                 for candidate in state.get("candidates", [])
             ]
@@ -317,6 +333,8 @@ def run_slow_evaluation(
         "engine_version": pack.safety_rules.engine_version,
         "content_version": pack.content_version,
         "summary": summary,
+        "rubric_version": rubric.rubric_version,
+        "human_score_summary": summarize_human_scores(case_results, rubric),
         "cases": case_results,
         "notes": "slow layer results require manual rubric review (human_scores=null)",
     }

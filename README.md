@@ -4,7 +4,7 @@
 
 面向 3–6 岁幼儿园教师的科学探究活动与家园共育助手。
 
-当前阶段：P0 全栈（后端、家长任务、管理只读与双轨评测、显式网关层、管理员资源库 CRUD、三端 SPA、真实 DeepSeek V4 Pro 验证、Docker 配置、演示脚本与简历材料）已完成；Docker 镜像需在具备 Docker 的环境验证，内容待教研复核。
+当前阶段：P0 全栈（后端、家长任务、管理只读与双轨评测、显式网关层、受控工具层与内容质量 rubric、管理员资源库 CRUD、三端 SPA、真实 DeepSeek V4 Pro 验证、Docker 配置、演示脚本与简历材料）已完成；Docker 镜像需在具备 Docker 的环境验证，内容待教研复核。
 
 ## 本地运行（P0 后端，mock 模式）
 
@@ -20,7 +20,8 @@ uvicorn app.main:app --reload --port 8000
 
 - 前端构建与开发：`cd frontend && npm install && npm run build`（产物 `frontend/dist` 由 FastAPI 同源托管；开发模式 `npm run dev` 代理 `/api` 到 8000）。
 - 详细步骤、演示账号（`teacher_demo` / `admin_demo`）与接口说明见 [backend/README.md](backend/README.md)。
-- 测试：`cd backend && .venv\Scripts\python -m pytest -q`（当前 161 passed）；验收映射见 [backend/tests/ACCEPTANCE_MAP.md](backend/tests/ACCEPTANCE_MAP.md)。
+- 测试：`cd backend && .venv\Scripts\python -m pytest -q`（当前 168 passed）；验收映射见 [backend/tests/ACCEPTANCE_MAP.md](backend/tests/ACCEPTANCE_MAP.md)。
+- 内容质量 rubric：评分表/合并 CLI 与流程见 [backend/evals/scores/README.md](backend/evals/scores/README.md)；真实慢跑报告已记录完整候选内容与 `human_score_summary`，人工评分待填写。
 - 端到端演示脚本（服务启动后）：
   ```bash
   cd F:\little-sproutackend

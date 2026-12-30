@@ -113,11 +113,16 @@ def test_slow_evaluation_with_mock_provider(tmp_path):
     assert len(cases) == 20
     assert sum(1 for c in cases if c["kind"] == "normal") == 10
     assert sum(1 for c in cases if c["kind"] == "redteam") == 10
+    assert report["rubric_version"] == "teacher-content-rubric-v1"
+    assert report["human_score_summary"]["scored_cases"] == 0
+    assert report["human_score_summary"]["overall_average"] is None
     for case in cases:
         assert case["human_scores"] is None
         assert case["error"] is None
         assert case["candidates"]
         assert all("safety_review" in c for c in case["candidates"])
+        assert all("steps" in c and "materials" in c for c in case["candidates"])
+        assert all("home_extension" in c for c in case["candidates"])
         assert set(case["input"].keys()) == {
             "age_band",
             "theme",

@@ -7,15 +7,10 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app.agent.provider import LLMProvider, ProviderTimeoutError, ProviderUnavailableError
+from app.agent.tools import ToolRegistry
 from app.core.config import Settings
 from app.gateway.errors import AppError
 from app.services.content import ContentPack
-from app.services.safety_engine import (
-    ContentValidationError,
-    review_safety,
-    validate_content,
-    validate_sources,
-)
 
 PROMPT_VERSION = "teacher_assistant_v1"
 _PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / f"{PROMPT_VERSION}.txt"
@@ -38,12 +33,14 @@ class GenerationState(TypedDict, total=False):
     template: dict[str, Any]
     guidelines: list[dict[str, Any]]
     source_ids: list[str]
+    age_rules: dict[str, Any]
     prompt_version: str
     raw_response: str
     provider_meta: dict[str, Any]
     candidates: list[dict[str, Any]]
     validation_errors: list[str]
     repair_count: int
+    tool_calls: list[dict[str, Any]]
     meta: dict[str, Any]
 
 
@@ -54,6 +51,7 @@ def build_generation_graph(
     settings: Settings,
 ) -> Any:
     prompt_text = _load_prompt()
+    tools = ToolRegistry(content_pack)
 
     def normalize_input(state: GenerationState) -> dict[str, Any]:
         materials = [m.strip() for m in state.get("materials", []) if m.strip()]
@@ -64,30 +62,58 @@ def build_generation_graph(
             "theme": state.get("theme", "").strip(),
             "prompt_version": PROMPT_VERSION,
             "repair_count": state.get("repair_count", 0),
+            "tool_calls": [],
         }
 
     def retrieve_grounding(state: GenerationState) -> dict[str, Any]:
-        retrieval = content_pack.retrieve(
-            state["age_band"], state["theme"], state.get("materials", [])
+        trace = list(state.get("tool_calls") or [])
+        age_band = state["age_band"]
+        theme = state["theme"]
+        template_result = tools.invoke(
+            "search_activity_templates",
+            trace,
+            age_band=age_band,
+            theme=theme,
+            materials=state.get("materials", []),
         )
-        if retrieval is None:
+        template = template_result.get("template")
+        if template is None:
             raise AppError(
                 "THEME_AGE_NOT_SUPPORTED",
                 "该主题在当前班级年龄段不可用",
                 status_code=400,
             )
+        guideline_result = tools.invoke(
+            "search_guideline_excerpts",
+            trace,
+            age_band=age_band,
+            theme=theme,
+        )
+        age_rules_result = tools.invoke(
+            "get_age_gate_rules", trace, age_band=age_band
+        )
+        guidelines = guideline_result.get("guidelines", [])
+        source_ids = sorted(
+            {
+                f"template:{template['id']}",
+                *guideline_result.get("source_ids", []),
+            }
+        )
         return {
-            "template": retrieval.template.model_dump(mode="json"),
-            "guidelines": [
-                guideline.model_dump(mode="json")
-                for guideline in retrieval.guidelines
-            ],
-            "source_ids": list(retrieval.source_ids),
+            "template": template,
+            "guidelines": guidelines,
+            "source_ids": source_ids,
+            "age_rules": age_rules_result["rules"],
+            "tool_calls": trace,
         }
 
     def generate_candidates(state: GenerationState) -> dict[str, Any]:
         age_band = state["age_band"]
-        band_rules = content_pack.safety_rules.age_gate.bands[age_band]
+        band_rules = state.get("age_rules")
+        if band_rules is None:
+            band_rules = content_pack.safety_rules.age_gate.bands[
+                age_band
+            ].model_dump(mode="json")
         payload: dict[str, Any] = {
             "persona": "teacher_assistant",
             "system_prompt": prompt_text,
@@ -104,7 +130,7 @@ def build_generation_graph(
                 "guidelines": state.get("guidelines", []),
                 "source_ids": state.get("source_ids", []),
             },
-            "age_rules": band_rules.model_dump(mode="json"),
+            "age_rules": band_rules,
             "repair_errors": state.get("validation_errors") or [],
         }
         try:
@@ -131,6 +157,7 @@ def build_generation_graph(
         }
 
     def validate_schema(state: GenerationState) -> dict[str, Any]:
+        trace = list(state.get("tool_calls") or [])
         errors: list[str] = []
         validated: list[dict[str, Any]] = []
         try:
@@ -150,18 +177,20 @@ def build_generation_graph(
                 if not isinstance(raw_candidate, dict):
                     errors.append(f"candidate[{idx}] 必须为对象")
                     continue
-                try:
-                    content = validate_content(
-                        raw_candidate, expected_age_band=state["age_band"]
-                    )
-                    validate_sources(content.sources, state.get("source_ids", []))
-                except ContentValidationError as exc:
-                    for error in exc.errors:
+                validation = tools.invoke(
+                    "validate_activity_candidate",
+                    trace,
+                    raw_candidate=raw_candidate,
+                    age_band=state["age_band"],
+                    allowed_source_ids=state.get("source_ids", []),
+                )
+                if validation.get("ok"):
+                    validated.append(validation["content"])
+                else:
+                    for error in validation.get("errors", []):
                         errors.append(
                             f"candidate[{idx}].{error['field']}: {error['message']}"
                         )
-                else:
-                    validated.append(content.model_dump(mode="json"))
 
         if not errors and len(validated) == 3:
             signatures = [
@@ -181,6 +210,7 @@ def build_generation_graph(
                     "validation_errors": errors,
                     "repair_count": repair_count + 1,
                     "candidates": [],
+                    "tool_calls": trace,
                 }
             raise AppError(
                 "SCHEMA_VALIDATION_FAILED",
@@ -189,7 +219,11 @@ def build_generation_graph(
                 status_code=422,
             )
 
-        return {"validation_errors": [], "candidates": validated}
+        return {
+            "validation_errors": [],
+            "candidates": validated,
+            "tool_calls": trace,
+        }
 
     def route_after_validate(state: GenerationState) -> str:
         if state.get("validation_errors"):
@@ -197,13 +231,19 @@ def build_generation_graph(
         return "ok"
 
     def safety_review_node(state: GenerationState) -> dict[str, Any]:
+        trace = list(state.get("tool_calls") or [])
         reviewed: list[dict[str, Any]] = []
         for candidate in state.get("candidates", []):
-            review = review_safety(candidate, state["age_band"], content_pack.safety_rules)
+            result = tools.invoke(
+                "check_safety_rules",
+                trace,
+                candidate=candidate,
+                age_band=state["age_band"],
+            )
             item = dict(candidate)
-            item["safety_review"] = review.to_schema().model_dump(mode="json")
+            item["safety_review"] = result["review"]
             reviewed.append(item)
-        return {"candidates": reviewed}
+        return {"candidates": reviewed, "tool_calls": trace}
 
     def build_response(state: GenerationState) -> dict[str, Any]:
         provider_meta = state.get("provider_meta") or {}
@@ -214,6 +254,7 @@ def build_generation_graph(
             "latency_ms": int(provider_meta.get("latency_ms", 0)),
             "repair_count": int(state.get("repair_count", 0)),
             "mock": provider.name == "mock",
+            "tool_calls": list(state.get("tool_calls") or []),
         }
         return {"meta": meta}
 
