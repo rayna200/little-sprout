@@ -44,6 +44,7 @@ uvicorn app.main:app --reload --port 8000
 - [10 个示例活动主题 v0.1](docs/Activity-Themes-v0.1.md)
 - [P0 安全验收用例 v0.1](docs/P0-Acceptance-Cases-v0.1.md)
 - [ADR-0005 管理端资源库与 content/ 单一真源边界](docs/adr/0005-admin-resource-library.md)
+- [演示截图（浏览器 E2E）](docs/screenshots/)
 
 ## 当前核心边界
 

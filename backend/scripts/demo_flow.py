@@ -227,12 +227,103 @@ def run_demo(
         )
         steps.append("admin_eval_runs")
 
+        resource_title = f"演示资源-{activity_id}"
+        created_resource = call(
+            "POST",
+            "/api/admin/resources",
+            step="admin_resource_create",
+            headers=admin_headers,
+            json_body={
+                "category": "reference",
+                "title": resource_title,
+                "summary": "演示脚本创建的参考资料",
+                "body": "沉与浮亲子延伸活动参考资料（演示数据）",
+                "url": "https://example.org/littlesprout-demo-resource",
+                "age_band": "4-5",
+                "theme": theme,
+                "tags": ["演示", "沉与浮"],
+                "source_note": "demo_flow 自动创建，演示数据",
+            },
+        )
+        resource_id = str(created_resource["id"])
+        if (
+            created_resource.get("status") != "draft"
+            or created_resource.get("version") != 1
+        ):
+            raise RuntimeError(
+                "admin_resource_create: 资源未以 draft v1 创建"
+            )
+        steps.append("admin_resource_create")
+
+        updated_resource = call(
+            "PATCH",
+            f"/api/admin/resources/{resource_id}",
+            step="admin_resource_update",
+            headers=admin_headers,
+            json_body={"summary": "演示脚本编辑后的参考资料摘要"},
+        )
+        if (
+            updated_resource.get("status") != "draft"
+            or updated_resource.get("version") != 2
+        ):
+            raise RuntimeError(
+                "admin_resource_update: 编辑后未重置 draft 或版本未递增"
+            )
+        steps.append("admin_resource_update")
+
+        reviewed_resource = call(
+            "POST",
+            f"/api/admin/resources/{resource_id}/review",
+            step="admin_resource_review",
+            headers=admin_headers,
+        )
+        if reviewed_resource.get("status") != "reviewed":
+            raise RuntimeError("admin_resource_review: 资源状态不是 reviewed")
+        steps.append("admin_resource_review")
+
+        exported_resources = call(
+            "GET",
+            "/api/admin/resources/export",
+            step="admin_resource_export",
+            headers=admin_headers,
+        )
+        exported_items = exported_resources.get("resources", [])
+        if not isinstance(exported_items, list):
+            raise RuntimeError("admin_resource_export: 导出资源格式非法")
+        exported_match = next(
+            (
+                item
+                for item in exported_items
+                if isinstance(item, dict) and item.get("title") == resource_title
+            ),
+            None,
+        )
+        if exported_match is None:
+            raise RuntimeError("admin_resource_export: 导出结果缺少新建资源")
+        if "id" in exported_match or "org_id" in exported_match:
+            raise RuntimeError("admin_resource_export: 导出包含内部字段")
+        steps.append("admin_resource_export")
+
+        archived_resource = call(
+            "POST",
+            f"/api/admin/resources/{resource_id}/archive",
+            step="admin_resource_archive",
+            headers=admin_headers,
+        )
+        if (
+            archived_resource.get("status") != "archived"
+            or not archived_resource.get("archived_at")
+        ):
+            raise RuntimeError("admin_resource_archive: 资源未正确归档")
+        steps.append("admin_resource_archive")
+
     return {
         "status": "ok",
         "steps": steps,
         "class_id": resolved_class_id,
         "activity_id": activity_id,
         "task_id": task_id,
+        "resource_id": resource_id,
         "candidate_count": len(candidates),
         "candidate_statuses": [
             (candidate.get("safety_review") or {}).get("status")
@@ -245,6 +336,8 @@ def run_demo(
         },
         "admin_counts": admin_overview.get("counts"),
         "eval_report_count": len(eval_runs.get("reports", [])),
+        "resource_status": archived_resource.get("status"),
+        "resource_version": archived_resource.get("version"),
     }
 
 

@@ -116,9 +116,10 @@
 ## 部署配置与演示材料
 
 - 静态校验 Dockerfile 多阶段/路径/非 root/healthcheck/无密钥、`.dockerignore` 排除项、docker-compose 单服务/端口/volume/env：`tests/test_deploy_config.py`
-- 端到端演示脚本 `scripts.demo_flow`：本地 uvicorn + 构建前端 + `.env`(mock) 实机冒烟通过（13 个步骤，输出无密码/JWT/家长 token）
+- 端到端演示脚本 `scripts.demo_flow`：本地 uvicorn + 构建前端 + `.env`(mock) 实机冒烟通过 **18 个步骤**（新增资源库 create→update→review→export→archive），输出含 `resource_id/resource_status/resource_version`，无密码/JWT/家长 token/资源正文
 - 演示 runbook、已验证事实、未验证/禁止宣称清单、简历 bullet 草稿：`docs/Resume-Demo-v0.1.md`
-- **未执行**：本机无 Docker CLI，未实际 `docker build/run`；真实 DeepSeek 联网探针需填 key；浏览器截图/人工 rubric 未执行（均已在 Resume-Demo 文档标注）
+- 浏览器 E2E 与截图（2026-12-29）：本地 mock 服务 Chromium/In-app Browser 验证管理员登录/`/admin`/`/admin/resources` 新建-编辑-审核-归档-含归档搜索-导出提示、教师登录/生成 3 候选/活动详情/班级汇总、家长匿名页；7 张脱敏截图存于 `docs/screenshots/`，记录见 `docs/Resume-Demo-v0.1.md` §7
+- **未执行/未覆盖**：本机无 Docker CLI，未实际 `docker build/run`；真实 DeepSeek 联网探针需填 key；慢跑层人工 rubric 未执行；浏览器 E2E 未覆盖 Firefox/Safari、真实移动设备、资源库导入文件选择器与下载文件落盘校验
 
 ## 管理员资源库（ADR-0005 / PRD M7、§5.2、§6.4、§14）
 
@@ -136,9 +137,9 @@
 ## 未覆盖与归属
 
 - **真实 DeepSeek API 联网探针**：adapter 已完成并用 mock HTTP 测试；需用户填真实 key/model 后运行 `python -m scripts.deepseek_probe` 核对
-- **资源库暂不接入生成检索、不提供物理删除/取消归档/版本历史表、不做浏览器自动化 E2E**（资源库管理端存储与页面已实现；后续接入需另立 ADR/变更）
-- **Docker 镜像实际构建/运行**（本机无 Docker；配置已提供并静态测试）、**浏览器截图**、**真实 DeepSeek 联网探针** → 需外部环境/凭据的手动步骤（见 `docs/Resume-Demo-v0.1.md`）
-- **浏览器自动化 E2E 与截图**（P0 以构建 + 静态托管测试 + HTTP 冒烟验收）→ 后续按需引入
+- **资源库暂不接入生成检索、不提供物理删除/取消归档/版本历史表**（资源库管理端存储与页面已实现；后续接入需另立 ADR/变更）
+- **Docker 镜像实际构建/运行**（本机无 Docker；配置已提供并静态测试）、**真实 DeepSeek 联网探针** → 需外部环境/凭据的手动步骤（见 `docs/Resume-Demo-v0.1.md`）
+- **浏览器 E2E 与截图**：本地 Chromium 核心页面已完成并保存截图；跨浏览器、真实移动设备、资源库导入文件选择器与下载文件落盘校验未覆盖
 - **慢跑层真实模型评分/人工 rubric 结论** → `add-deepseek-provider` 接入真实模型后进行
 - **PRD §6.3 的 410→404 冲突**已在本变更同步修正（C-01）
 - **PRD gap 清单中其余非阻塞 gap** 保持原状态，见 `docs/Add-P0-Foundation-Gap-List-v0.1.md`

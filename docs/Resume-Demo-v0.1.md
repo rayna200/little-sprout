@@ -28,16 +28,18 @@
 - 管理只读与评测：`/api/admin/overview|audit-logs|safety-rules|content-sources|eval-runs`；`backend/evals/` 双轨评测 runner（26 条确定性快跑用例 + 10 正常/10 红队慢跑用例，JSON 报告）+ 快跑基线报告。
 - 管理员资源库：第 10 张表 `resources` + 8 个 `/api/admin/resources` 端点（CRUD、搜索筛选、分页、版本号、`draft → reviewed → archived`、归档不可变、JSON 导入导出、组织隔离、审计、网关写限流）；`/admin/resources` 最小管理页（搜索筛选/新建编辑/审核归档/导入导出/只读提示）；资源库独立于 `content/`、暂不接入生成（ADR-0005）。
 - 前端：React 18 + Vite + TypeScript + Ant Design 5 + React Router 6 SPA（`/login`、`/teacher/*`、`/p/:token`、`/admin`、`/admin/resources`），FastAPI 同源静态托管 + SPA fallback。
-- OpenSpec：17 个主规格 / 91 条 Requirement（`openspec list --specs`），7 个已完成变更归档于 `openspec/changes/archive/`。
+- 演示证据：`docs/screenshots/` 下 7 张脱敏截图（登录、管理只读、资源库、教师生成/详情/汇总、家长匿名页），由本地 mock 服务浏览器 E2E 生成；`scripts.demo_flow` 扩展至 18 步覆盖资源库 CRUD/导出/归档。
+- OpenSpec：17 个主规格 / 92 条 Requirement（`openspec list --specs`），8 个已完成变更归档于 `openspec/changes/archive/`。
 
 ## 3. 已验证事实（截至 2026-12-29）
 
 - 后端测试：`cd backend && .venv\Scripts\python -m pytest -q` → **161 passed**（含 SEC-01~20、INJ 适用项、ACL-01~12、FUNC-01~10 的自动化覆盖与管理员资源库 7 项测试；慢跑人工评分除外）。
 - 快跑评测：`.venv\Scripts\python -m evals.runner --layer fast` → **26/26 passed**，基线报告 `backend/evals/reports/fast-*.json`（status=passed、engine_version=safety-rules-v0.1）。
 - 前端构建：`cd frontend && npm run build`（`tsc --noEmit && vite build`）成功；最近构建产物：`dist/index.html` 0.42 kB、CSS 3.79 kB、JS 1,098.77 kB（gzip 339.81 kB，Vite 仅提示 chunk >500 kB 非阻塞）。
-- 本地演示冒烟：uvicorn（mock provider）+ FastAPI 静态托管构建产物；`python -m scripts.demo_flow --base-url http://127.0.0.1:8000` 完成 13 个步骤（health → teacher login → classes → generate 3 passed → save → approve → create parent task → parent view → feedback → parent view after feedback → class overview → admin overview → admin eval-runs），输出无密码/JWT/家长 token；SPA 路由 `/`、`/login`、`/teacher/activities`、`/p/<token>`、`/admin`、`/admin/resources` 与 `/assets/*.js` 均返回 200，未知 `/api/*` 返回统一 JSON 404。
+- 本地演示冒烟：uvicorn（mock provider）+ FastAPI 静态托管构建产物；`python -m scripts.demo_flow --base-url http://127.0.0.1:8000` 完成 18 个步骤（health → teacher login → classes → generate 3 passed → save → approve → create parent task → parent view → feedback → parent view after feedback → class overview → admin overview → admin eval-runs → resource create draft v1 → update v2/draft → review reviewed → export 校验包含且无内部 ID → archive archived），输出摘要含 `resource_id/resource_status/resource_version`，无密码/JWT/家长 token/资源正文；SPA 路由 `/`、`/login`、`/teacher/activities`、`/p/<token>`、`/admin`、`/admin/resources` 与 `/assets/*.js` 均返回 200，未知 `/api/*` 返回统一 JSON 404。
 - 资源库 HTTP 冒烟：管理员登录后 `/api/admin/resources` 创建→搜索→详情→编辑(v2/draft)→审核→导出（无内部 ID）→导入→归档→缺失 404 `RESOURCE_NOT_FOUND` 全链路通过；教师调用 403、未认证 401；`/api/admin/overview` 与 mock 生成 3 候选保持正常。
-- OpenSpec：`openspec validate --specs` 通过（17 个 spec / 91 条 Requirement）；`openspec validate <change> --strict` 各变更通过后归档（7 个已完成变更）。
+- 浏览器 E2E（2026-12-29，本地运行 mock 服务的 Chromium/In-app Browser）：管理员登录 → `/admin` → `/admin/resources` 入口与只读提示、新建资源（草稿 v1）→编辑（v2/草稿）→审核（已审核）→含归档搜索（已归档仅查看）→归档、导出 JSON 成功提示；教师登录 → `/teacher/activities` 生成 3 个通过候选（展示 warnings）→活动详情（已确认不可编辑/家长任务）→班级匿名汇总；家长 `/p/<token>` 匿名页展示材料/安全提醒/反馈且无身份信息。截图保存于 `docs/screenshots/`（7 张），详见 §7。
+- OpenSpec：`openspec validate --specs` 通过（17 个 spec / 92 条 Requirement）；`openspec validate <change> --strict` 各变更通过后归档（8 个已完成变更）。
 
 ## 4. 演示 Runbook
 
@@ -127,7 +129,7 @@ cd F:\little-sprout\backend
 - ❌ 性能目标（mock 生成 <1s、普通 API P95 <500ms 等）未做系统压测，不得写实测性能指标。
 - ❌ 内容与安全规则无幼教教研/保健人员复核，全部为 `draft`；不得宣称“官方认证课程”或替代教师现场判断。
 - ❌ 教材/绘本全文未复制；指南仅短摘录并标注来源，官方原文与链接仍待核对。
-- ❌ 未做浏览器自动化 E2E/截图（当前验证为构建 + 静态托管测试 + HTTP 冒烟 + 人工浏览器检查）；资源库页面同样仅通过构建与接口冒烟验证。
+- ❌ 浏览器 E2E 仅在本地 Chromium/In-app Browser 执行核心流程，未覆盖 Firefox/Safari、真实移动设备、资源库导入文件选择器（IAB 不支持 file chooser；导入/导出逻辑由 API 测试与 demo_flow 覆盖）以及导出文件落盘逐字节校验（仅验证成功提示与 API 导出内容）。
 - ❌ 资源库暂未接入生成检索、不提供物理删除/取消归档/历史版本表，不与 `content/` 同步；不得写“资源库内容驱动活动生成”。
 - ❌ 未配置真实 HTTPS/生产级会话加固（JWT 存 localStorage）；不得写“生产级多租户 SaaS”。
 
@@ -137,21 +139,21 @@ cd F:\little-sprout\backend
 2. **设计并落地确定性安全审核引擎**：以规则版本化配置实现 12 条 Hard Block、三年龄段 Age Gate、6 类 Warning、内容红线与来源校验，强制“LLM 只生成候选 + 教师显式确认 + approved 不可变”，覆盖 SEC-01~20、ACL-01~12、FUNC-01~10 等验收用例（后端 pytest 161 passed）。
 3. **实现受控 LLM 生成编排与 provider 抽象**：LangGraph 固定小流程（normalize → retrieve → generate → validate → safety_review → response），mock/DeepSeek OpenAI-compatible 双 provider，支持结构化 JSON、一次修复重试、超时/不可用错误映射与密钥脱敏；附带可配置探针脚本与 mock HTTP 测试。
 4. **落地匿名家长链路与可审计状态机**：32 字节随机 token 仅存 SHA-256、7 天过期/可撤销/统一 404、响应白名单、反馈唯一 upsert 与班级六桶匿名汇总；全链路审计脱敏与日志 token 路径遮蔽。
-5. **建立双轨评测与 OpenSpec 规格体系**：17 个能力规格 / 91 条 Requirement 全部归档；快跑层 26 条确定性评测用例 + 慢跑层 10 正常/10 红队样例与 JSON 报告，管理员只读查看评测结果。
+5. **建立双轨评测与 OpenSpec 规格体系**：17 个能力规格 / 92 条 Requirement 全部归档；快跑层 26 条确定性评测用例 + 慢跑层 10 正常/10 红队样例与 JSON 报告，管理员只读查看评测结果。
 6. **管理中心端资源库**：独立 `resources` 表 + 8 个管理员接口 + `/admin/resources` 页面，支持三类资源搜索筛选、版本号、`draft → reviewed → archived` 状态机、导入导出与审计；通过网关统一鉴权/限流/错误，并保持 `content/`、安全规则、审计与已确认活动只读边界。
 
 > 注意：发布前删除或替换任何与真实 DeepSeek/Docker/人工评审相关的表述；不得写“已在幼儿园试点/已提升儿童发展/生产级 SaaS”。
 
-## 7. 截图清单（需手动或有浏览器环境时补充）
+## 7. 浏览器 E2E 与截图证据（2026-12-29）
 
-建议演示截图顺序：
+以下截图均由本地运行中的 mock 服务通过浏览器自动化截取，仅包含演示数据，保存于 `docs/screenshots/`：
 
-1. `/login` 登录页（含演示声明）
-2. 教师端 `/teacher/activities`：生成表单 + 3 个候选卡片（展示安全审核 warnings/blocked 规则）
-3. `/teacher/activities/:id`：草稿编辑/安全审核/确认按钮与家长任务链接
-4. `/teacher/classes/cls_demo`：班级匿名汇总（计数 + 任务状态分布 + 最近反馈）
-5. `/p/:token` 家长移动端页面（匿名任务 + 反馈表单 + 隐私提示，需先创建任务获取有效 token）
-6. `/admin` 管理只读页（概览/审计/规则/来源/评测报告）与 `/admin/resources` 资源库页（搜索筛选/新建编辑/审核归档/导入导出）
-7. `evals/reports/fast-*.json` 或 `/admin` 评测报告列表（26/26 passed）
+1. [01-login.png](screenshots/01-login.png) — `/login` 登录页（含演示声明）
+2. [02-admin-overview.png](screenshots/02-admin-overview.png) — `/admin` 管理只读运营页（概览/只读提示/资源库入口）
+3. [03-admin-resources.png](screenshots/03-admin-resources.png) — `/admin/resources` 资源库页（E2E 创建→编辑 v2→审核后的已审核资源、只读提示、导入区）
+4. [04-teacher-activities.png](screenshots/04-teacher-activities.png) — `/teacher/activities` 生成表单 + 3 个候选卡片（安全 warnings）
+5. [05-teacher-activity-detail.png](screenshots/05-teacher-activity-detail.png) — `/teacher/activities/:id` 已确认活动只读内容 + 家长任务列表
+6. [06-teacher-class-overview.png](screenshots/06-teacher-class-overview.png) — `/teacher/classes/cls_demo` 班级匿名汇总（计数/六桶分布/最近反馈）
+7. [07-parent-task.png](screenshots/07-parent-task.png) — `/p/:token` 家长移动端匿名任务页（无身份信息/反馈表单/隐私提示）
 
-> 当前环境未执行浏览器自动化截图；上述为演示时手动截取清单。
+**浏览器 E2E 已验证范围**：管理员登录、`/admin`、`/admin/resources` 新建/编辑/审核/归档/含归档搜索/导出成功提示；教师登录、生成 3 个通过候选、活动详情、班级匿名汇总；家长匿名页渲染。**未覆盖**：Firefox/Safari、真实移动设备、资源库导入文件选择器（IAB 不支持 file chooser）与下载文件落盘内容校验；评测报告页面/文件截图未包含在上述集合中（快跑报告由 `pytest`/`evals.runner` 与 `/api/admin/eval-runs` 测试覆盖）。

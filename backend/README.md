@@ -162,7 +162,8 @@ npm run build      # 类型检查 + 构建到 frontend/dist
 .venv\Scripts\python.exe -m scripts.demo_flow --base-url http://127.0.0.1:8000
 ```
 
-- 脚本顺序验证 health → 教师登录 → 班级 → 生成 3 候选 → 保存 → 确认（warning ack）→ 创建家长任务 → 家长查看/反馈 → 班级汇总 → 管理员 overview/eval-runs；输出摘要不含密码/JWT/家长 token。
+- 脚本顺序验证 18 步：health → 教师登录 → 班级 → 生成 3 候选 → 保存 → 确认（warning ack）→ 创建家长任务 → 家长查看/反馈 → 班级汇总 → 管理员 overview/eval-runs → 资源库创建 draft v1 → 编辑 v2/draft → 审核 reviewed → 导出校验包含且无内部 ID → 归档 archived；输出摘要含资源 ID/状态/版本，不含密码/JWT/家长 token/资源正文。
+- 浏览器 E2E 与脱敏截图见 [../docs/screenshots/](../docs/screenshots/) 与 [../docs/Resume-Demo-v0.1.md](../docs/Resume-Demo-v0.1.md) §7（本地 Chromium 核心页面；未覆盖跨浏览器/移动真机/导入文件选择器）。
 - 项目根提供 `Dockerfile`、`.dockerignore`、`docker-compose.yml`（多阶段 node:24-alpine 前端构建 + python:3.13-slim 运行时、非 root 65534、/data volume、healthcheck、无密钥内置），并由 `tests/test_deploy_config.py` 做静态配置校验。
 - **本机未安装 Docker CLI，未实际执行 `docker build/run`**；在 Docker 环境可用 `JWT_SECRET=... docker compose up --build`（详见根 README 与 `docs/Resume-Demo-v0.1.md`）。
 - 演示/简历材料与未验证边界：见 [../docs/Resume-Demo-v0.1.md](../docs/Resume-Demo-v0.1.md)。
@@ -220,7 +221,7 @@ cd F:\little-sprout\backend
 ## 当前未包含（归属后续变更）
 
 - 真实 DeepSeek API 联网探针需用户提供 key/model 后运行 `python -m scripts.deepseek_probe`（adapter 与 mock HTTP 测试已完成）
-- Docker 镜像实际构建/运行（本机无 Docker；配置已提供并静态校验）、浏览器截图与真实 DeepSeek 联网探针 → 需外部环境/凭据的手动步骤
+- Docker 镜像实际构建/运行（本机无 Docker；配置已提供并静态校验）与真实 DeepSeek 联网探针 → 需外部环境/凭据的手动步骤
 - 慢跑层真实模型评分与人工 rubric 结论 → 需要真实 DeepSeek + 人工评审
-- 资源库暂不接入生成检索、不提供物理删除/取消归档/资源历史版本表（仅 `version` 号 + `audit_logs`）；不与 `content/` 同步（ADR-0005）；未做浏览器自动化 E2E
+- 资源库暂不接入生成检索、不提供物理删除/取消归档/资源历史版本表（仅 `version` 号 + `audit_logs`）；不与 `content/` 同步（ADR-0005）；浏览器 E2E 已覆盖本地 Chromium 核心页面与截图，未覆盖跨浏览器/移动真机/导入文件选择器
 - 6 条阻塞 gap 的实现决策见 `openspec/changes/archive/2026-12-29-add-p0-foundation/design.md` 第 12 节；parent-tasks 决策见 `openspec/changes/archive/2026-12-29-add-p0-parent-tasks/design.md`；资源库决策见 `docs/adr/0005-admin-resource-library.md` 与 `openspec/changes/archive/2026-12-29-add-p0-admin-resources/design.md`

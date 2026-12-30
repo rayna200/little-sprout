@@ -1,7 +1,7 @@
 # 芽芽科学 / LittleSprout — 产品需求文档 v0.2（决策收敛版）
 
-> 状态：DRAFT（产品定义与实现范围，尚未开始业务代码）  
-> 日期：2026-12-28（2026-12-29 同步管理端资源库边界，见 ADR-0005）  
+> 状态：ACTIVE（产品定义与实现范围；P0 已实现并同步）  
+> 日期：2026-12-28（2026-12-29 同步管理端资源库边界与演示验证状态，见 ADR-0005）  
 > 定位：个人简历项目 / 可演示 MVP  
 > 已确认决策：DeepSeek V4 Pro（OpenAI-compatible）+ React 18/Vite/TS/Ant Design 5 + P0 管理端只读运营页与受控资源库 + 全匿名  
 > 关联文档：[技术架构 v0.1](Architecture-v0.1.md)｜[内容模型 v0.1](Content-Model-v0.1.md)｜[伦理与威胁模型 v0.1](Ethics-Threat-Model-v0.1.md)｜[安全规则 v0.1](Safety-Rules-v0.1.md)｜[10 个示例活动主题 v0.1](Activity-Themes-v0.1.md)｜[P0 安全验收用例 v0.1](P0-Acceptance-Cases-v0.1.md)  
