@@ -1,5 +1,7 @@
 # 芽芽科学 / LittleSprout
 
+> GitHub: https://github.com/rayna200/little-sprout
+
 面向 3–6 岁幼儿园教师的科学探究活动与家园共育助手。
 
 当前阶段：P0 全栈（后端、家长任务、管理只读与双轨评测、显式网关层、管理员资源库 CRUD、三端 SPA、DeepSeek adapter、Docker 配置、演示脚本与简历材料）已完成；真实 DeepSeek API 探针需配置 key，Docker 镜像需在具备 Docker 的环境验证，内容待教研复核。
@@ -45,6 +47,7 @@ uvicorn app.main:app --reload --port 8000
 - [P0 安全验收用例 v0.1](docs/P0-Acceptance-Cases-v0.1.md)
 - [ADR-0005 管理端资源库与 content/ 单一真源边界](docs/adr/0005-admin-resource-library.md)
 - [演示截图（浏览器 E2E）](docs/screenshots/)
+- [个人简历草稿](docs/Resume.md)
 
 ## 当前核心边界
 
