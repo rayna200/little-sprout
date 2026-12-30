@@ -136,15 +136,15 @@
 
 ## 未覆盖与归属
 
-- **真实 DeepSeek API 联网探针**：adapter 已完成并用 mock HTTP 测试；需用户填真实 key/model 后运行 `python -m scripts.deepseek_probe` 核对
+- **真实 DeepSeek API 联网验证**：已完成本地探针、单次生成、18 步 demo_flow 与慢跑 20 用例报告（2026-12-30）；长期稳定性/并发/限流压力与系统化成本统计未验证
 - **资源库暂不接入生成检索、不提供物理删除/取消归档/版本历史表**（资源库管理端存储与页面已实现；后续接入需另立 ADR/变更）
-- **Docker 镜像实际构建/运行**（本机无 Docker；配置已提供并静态测试）、**真实 DeepSeek 联网探针** → 需外部环境/凭据的手动步骤（见 `docs/Resume-Demo-v0.1.md`）
+- **Docker 镜像实际构建/运行**（本机无 Docker；配置已提供并静态测试）→ 需具备 Docker 的环境验证（见 `docs/Resume-Demo-v0.1.md`）
 - **浏览器 E2E 与截图**：本地 Chromium 核心页面已完成并保存截图；跨浏览器、真实移动设备、资源库导入文件选择器与下载文件落盘校验未覆盖
-- **慢跑层真实模型评分/人工 rubric 结论** → `add-deepseek-provider` 接入真实模型后进行
+- **慢跑层人工 rubric 结论** → 真实模型报告已生成（`human_scores=null`），需人工按 rubric 评审
 - **PRD §6.3 的 410→404 冲突**已在本变更同步修正（C-01）
 - **PRD gap 清单中其余非阻塞 gap** 保持原状态，见 `docs/Add-P0-Foundation-Gap-List-v0.1.md`
 
-## 运行结果（2026-12-29）
+## 运行结果（2026-12-30）
 
 - 命令：`cd backend && .venv\Scripts\python -m pytest -q`
 - 结果：**161 passed**（154 + 新增资源库 7 项）
