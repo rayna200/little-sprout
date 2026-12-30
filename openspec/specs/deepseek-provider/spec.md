@@ -18,7 +18,7 @@
 - **THEN** provider 去除围栏后返回可被后续 Schema 校验解析的 JSON 文本
 
 ### Requirement: DeepSeek 配置与校验
-`Settings` SHALL 支持 `LLM_MAX_OUTPUT_TOKENS`（默认 2048，正整数）与 `LLM_JSON_MODE`（默认 true 的布尔配置）；`LLM_PROVIDER=deepseek` 时启动 MUST 校验 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` 均非空，否则拒绝启动并报配置错误；`LLM_PROVIDER=mock` 时仍 MUST 可离线启动且不访问网络。
+`Settings` SHALL 支持 `LLM_MAX_OUTPUT_TOKENS`（默认 8192，正整数）、`LLM_TIMEOUT_SECONDS`（默认 120，正整数）与 `LLM_JSON_MODE`（默认 true 的布尔配置）；`LLM_PROVIDER=deepseek` 时启动 MUST 校验 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` 均非空，否则拒绝启动并报配置错误；`LLM_PROVIDER=mock` 时仍 MUST 可离线启动且不访问网络。
 
 #### Scenario: 缺少 deepseek 关键配置时拒绝启动
 - **WHEN** `LLM_PROVIDER=deepseek` 且缺少 `LLM_API_KEY` 或 `LLM_MODEL`
